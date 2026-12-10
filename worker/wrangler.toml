@@ -9,7 +9,7 @@ crons = ["* * * * *"]
 
 [vars]
 # Where the PWA is hosted. Origin only: no path, no trailing slash.
-ALLOWED_ORIGINS = "https://YOUR-GITHUB-USERNAME.github.io,http://localhost:8080"
+ALLOWED_ORIGINS = "https://bjarkelund.github.io,http://localhost:8080"
 # Contact for the push services (Apple requires a mailto: or https: URL).
 VAPID_SUBJECT = "mailto:you@example.com"
 # From `npm run vapid`. The private key goes in a secret, never here.

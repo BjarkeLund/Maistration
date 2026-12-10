@@ -68,8 +68,7 @@ npx wrangler secret put VAPID_PRIVATE_KEY
 Also edit in `wrangler.toml`:
 
 - `VAPID_SUBJECT`: `mailto:` and an email address of yours. Apple requires a real-looking contact.
-- `ALLOWED_ORIGINS`: replace `YOUR-GITHUB-USERNAME` with your GitHub username (for example
-  `https://janedoe.github.io`). Only the origin, no repository path.
+- `ALLOWED_ORIGINS` is already set to `https://bjarkelund.github.io` (where the app is hosted).
 
 Deploy:
 
@@ -86,10 +85,11 @@ the address from the deploy step.
 
 ### 3. Publish the app on GitHub Pages
 
-1. Create a new repository on GitHub and push this folder to it.
-2. In the repository: **Settings → Pages → Build and deployment**: Source **Deploy from a branch**,
-   branch **main**, folder **/docs**. Save.
-3. After a minute the app is live at `https://<username>.github.io/<repository>/`.
+The repository is set to **Settings → Pages → Source: GitHub Actions**. The workflow
+[.github/workflows/pages.yml](.github/workflows/pages.yml) publishes the `docs/` folder on every push
+to `main` that changes it. The app is live at <https://bjarkelund.github.io/Maistration/>.
+
+After changing `docs/config.js`, commit and push, and the site updates within a minute or two.
 
 ### 4. Install on the iPhone
 
