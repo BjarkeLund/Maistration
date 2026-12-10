@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.dev.vars
+# Local preview config for Claude Code
+.claude/

@@ -1,0 +1,31 @@
+-- One row per phone that uses the app. The id is a random UUID made by the app.
+CREATE TABLE IF NOT EXISTS users (
+  id            TEXT PRIMARY KEY,
+  subscription  TEXT,             -- Web Push subscription (JSON), NULL until notifications are enabled
+  start_date    TEXT NOT NULL,    -- first pill day of a cycle, YYYY-MM-DD
+  days_on       INTEGER NOT NULL, -- pill days per cycle
+  days_off      INTEGER NOT NULL, -- break days per cycle (0 = no break)
+  reminder_time TEXT NOT NULL,    -- HH:MM local time of the first daily reminder
+  morning_time  TEXT NOT NULL,    -- HH:MM local time of the "yesterday's pill?" check
+  timezone      TEXT NOT NULL,    -- IANA name, e.g. Europe/Copenhagen
+  created_day   TEXT NOT NULL,    -- local day the user first saved settings
+  updated_at    TEXT NOT NULL
+);
+
+-- Days the pill was marked as taken.
+CREATE TABLE IF NOT EXISTS taken (
+  user_id  TEXT NOT NULL,
+  day      TEXT NOT NULL,
+  taken_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, day)
+);
+
+-- Notifications already sent, so each one goes out once.
+-- slot = minutes after the reminder time, or -1 for the next-morning check.
+CREATE TABLE IF NOT EXISTS reminder_log (
+  user_id TEXT NOT NULL,
+  day     TEXT NOT NULL,
+  slot    INTEGER NOT NULL,
+  sent_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, day, slot)
+);

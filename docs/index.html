@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f3ef">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pill">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <title>Pill Reminder</title>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Pill Reminder</h1>
+      <p id="date-line" class="muted"></p>
+    </header>
+
+    <section id="install-hint" class="card notice" hidden>
+      <h2>Add to Home Screen first</h2>
+      <p>On iPhone, notifications only work when the app is installed. In Safari, tap
+        <strong>Share</strong> → <strong>Add to Home Screen</strong>, then open the app from your Home Screen.</p>
+    </section>
+
+    <section id="today" class="card today" hidden aria-live="polite"></section>
+
+    <section id="yesterday" class="card notice" hidden>
+      <p>Yesterday's pill (<span id="yesterday-date"></span>) isn't marked as taken. Check your pack to be sure.</p>
+      <button id="yesterday-btn" class="secondary">I did take it</button>
+    </section>
+
+    <section id="notify" class="card" hidden>
+      <h2>Notifications</h2>
+      <p id="notify-status"></p>
+      <div class="row">
+        <button id="notify-btn">Turn on notifications</button>
+        <button id="test-btn" class="secondary" hidden>Send a test</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Schedule</h2>
+      <form id="settings">
+        <div class="grid">
+          <label>First pill day <input type="date" name="startDate" required></label>
+          <label>Last pill day <input type="date" name="stopDate" required></label>
+          <label>Break after the last pill (days)
+            <input type="number" name="breakDays" min="0" max="60" step="1" inputmode="numeric" required></label>
+          <label>Daily reminder <input type="time" name="reminderTime" required></label>
+          <label>Missed-pill check next morning <input type="time" name="morningTime" required></label>
+        </div>
+        <p id="preview" class="muted"></p>
+        <button type="submit">Save schedule</button>
+        <p id="settings-msg" class="muted" role="status"></p>
+      </form>
+    </section>
+
+    <p id="error" class="error" role="alert" hidden></p>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

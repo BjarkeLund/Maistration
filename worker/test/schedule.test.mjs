@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { REMINDER_OFFSETS, dueNotifications, isPillDay, localNow, nextPillDay } from "../src/schedule.js";
+
+const user = {
+  start_date: "2026-12-01",
+  days_on: 21,
+  days_off: 7,
+  reminder_time: "20:30",
+  morning_time: "09:00",
+  created_day: "2026-11-30",
+};
+const at = (day, hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return { day, minutes: h * 60 + m };
+};
+
+test("21/7 cycle repeats", () => {
+  assert.equal(isPillDay(user, "2026-11-30"), false); // before start
+  assert.equal(isPillDay(user, "2026-12-01"), true);
+  assert.equal(isPillDay(user, "2026-12-21"), true); // day 21
+  assert.equal(isPillDay(user, "2026-12-22"), false); // break
+  assert.equal(isPillDay(user, "2026-12-28"), false); // last break day
+  assert.equal(isPillDay(user, "2026-12-29"), true); // next pack
+  assert.equal(nextPillDay(user, "2026-12-23"), "2026-12-29");
+});
+
+test("no break means every day", () => {
+  const u = { ...user, days_on: 28, days_off: 0 };
+  for (let i = 0; i < 90; i++) {
+    const d = new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10);
+    assert.equal(isPillDay(u, d), true, d);
+  }
+});
+
+test("reminder offsets: 0, +30, +15, +10, then every 5 min", () => {
+  assert.deepEqual(REMINDER_OFFSETS.slice(0, 7), [0, 30, 45, 55, 60, 65, 70]);
+  assert.equal(REMINDER_OFFSETS.at(-1), 180);
+});
+
+test("evening reminders fire at the right minutes", () => {
+  const day = "2026-12-10";
+  const sent = [];
+  for (let m = 19 * 60; m < 24 * 60; m++) {
+    for (const n of dueNotifications(user, { day, minutes: m })) {
+      if (!sent.some((s) => s.slot === n.slot)) sent.push({ ...n, at: m }); // emulate reminder_log
+    }
+  }
+  const times = sent.map((s) => `${String(Math.floor(s.at / 60)).padStart(2, "0")}:${String(s.at % 60).padStart(2, "0")}`);
+  assert.deepEqual(times.slice(0, 6), ["20:30", "21:00", "21:15", "21:25", "21:30", "21:35"]);
+  assert.equal(times.at(-1), "23:30");
+  assert.equal(sent[0].kind, "first");
+  assert.equal(sent[1].kind, "repeat");
+});
+
+test("a late cron run still sends, but not long after", () => {
+  assert.deepEqual(dueNotifications(user, at("2026-12-10", "20:33")).map((n) => n.slot), [0]);
+  assert.deepEqual(dueNotifications(user, at("2026-12-10", "20:36")), []);
+});
+
+test("no reminders on break days", () => {
+  assert.deepEqual(dueNotifications(user, at("2026-12-23", "20:30")), []);
+});
+
+test("morning check for yesterday", () => {
+  assert.deepEqual(dueNotifications(user, at("2026-12-11", "09:00")), [
+    { day: "2026-12-10", slot: -1, kind: "missed" },
+  ]);
+  // Yesterday (21st) was the last pill day, so the 22nd still gets a check.
+  assert.equal(dueNotifications(user, at("2026-12-22", "09:00")).length, 1);
+  // The 23rd: yesterday was a break day.
+  assert.deepEqual(dueNotifications(user, at("2026-12-23", "09:00")), []);
+  // Not for days before the user started using the app.
+  assert.deepEqual(dueNotifications({ ...user, created_day: "2026-12-11" }, at("2026-12-11", "09:00")), []);
+});
+
+test("late reminder window crossing midnight belongs to the previous day", () => {
+  const u = { ...user, reminder_time: "23:00" };
+  const due = dueNotifications(u, at("2026-12-11", "00:30"));
+  assert.deepEqual(due, [{ day: "2026-12-10", slot: 90, kind: "repeat" }]);
+});
+
+test("localNow converts UTC to Copenhagen time, including summer time", () => {
+  assert.deepEqual(localNow(new Date("2026-12-10T19:30:00Z"), "Europe/Copenhagen"), { day: "2026-12-10", minutes: 20 * 60 + 30 });
+  assert.deepEqual(localNow(new Date("2026-07-10T18:30:00Z"), "Europe/Copenhagen"), { day: "2026-07-10", minutes: 20 * 60 + 30 });
+  assert.deepEqual(localNow(new Date("2026-12-10T23:30:00Z"), "Europe/Copenhagen"), { day: "2026-12-11", minutes: 30 });
+});

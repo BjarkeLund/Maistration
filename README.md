@@ -1,0 +1,162 @@
+# Pill Reminder
+
+A small iPhone app (a PWA) that reminds you to take your birth control pill.
+
+- **The app** (`docs/`) is hosted for free on GitHub Pages and added to the iPhone Home Screen.
+- **The reminder server** (`worker/`) is a free Cloudflare Worker. Every minute it checks whether
+  a reminder is due and sends a push notification to the phone.
+
+## How it works
+
+- You set the **first pill day**, the **last pill day** and the **break** (for example 21 pill days,
+  then 7 days off). The cycle repeats from there. A break of 0 means no break.
+- On pill days you get a notification at the **daily reminder** time (default 20:30).
+- Until you open the app and tap **I've taken it**, more reminders follow: after 30 minutes, then
+  15, then 10, then every 5 minutes, for up to 3 hours after the first one (20:30 → 23:30).
+- If a pill day ends without being marked, you get a **"Did you take yesterday's pill?"**
+  notification the next morning (default 09:00). The app then shows an **I did take it** button for
+  yesterday.
+
+To change the reminder pattern, edit `REMINDER_OFFSETS` / `LAST_REMINDER_OFFSET` and the notification
+texts (`MESSAGES`) in [worker/src/schedule.js](worker/src/schedule.js), then deploy again.
+
+## One-time setup
+
+You need [Node.js](https://nodejs.org) (version 20 or newer), a free
+[Cloudflare account](https://dash.cloudflare.com/sign-up) and a free GitHub account.
+
+### 1. Set up the Cloudflare Worker
+
+Run these from the `worker` folder:
+
+```powershell
+cd worker
+```
+```powershell
+npm install
+```
+```powershell
+npx wrangler login
+```
+
+Create the database and copy the `database_id` it prints into
+[worker/wrangler.toml](worker/wrangler.toml):
+
+```powershell
+npx wrangler d1 create pill-reminder
+```
+
+Create the tables:
+
+```powershell
+npm run db:init:remote
+```
+
+Generate the push keys:
+
+```powershell
+npm run vapid
+```
+
+- Put the **public key** in `wrangler.toml` as `VAPID_PUBLIC_KEY`.
+- Store the **private key** as a secret (paste it when asked):
+
+```powershell
+npx wrangler secret put VAPID_PRIVATE_KEY
+```
+
+Also edit in `wrangler.toml`:
+
+- `VAPID_SUBJECT`: `mailto:` and an email address of yours. Apple requires a real-looking contact.
+- `ALLOWED_ORIGINS`: replace `YOUR-GITHUB-USERNAME` with your GitHub username (for example
+  `https://janedoe.github.io`). Only the origin, no repository path.
+
+Deploy:
+
+```powershell
+npm run deploy
+```
+
+It prints the Worker's address, like `https://pill-reminder.<something>.workers.dev`.
+
+### 2. Point the app at the Worker
+
+In [docs/config.js](docs/config.js), replace `https://pill-reminder.YOUR-SUBDOMAIN.workers.dev` with
+the address from the deploy step.
+
+### 3. Publish the app on GitHub Pages
+
+1. Create a new repository on GitHub and push this folder to it.
+2. In the repository: **Settings → Pages → Build and deployment**: Source **Deploy from a branch**,
+   branch **main**, folder **/docs**. Save.
+3. After a minute the app is live at `https://<username>.github.io/<repository>/`.
+
+### 4. Install on the iPhone
+
+1. Open the GitHub Pages address in **Safari** (it has to be Safari).
+2. Tap **Share** → **Add to Home Screen** → **Add**.
+3. Open **Pill** from the Home Screen (not from Safari).
+4. Fill in your schedule and tap **Save schedule**.
+5. Tap **Turn on notifications** and allow them.
+6. Tap **Send a test**: a notification should arrive within a few seconds.
+
+Requires iOS 16.4 or newer.
+
+## Good to know
+
+- **Focus / Do Not Disturb** can silence the reminders. Allow the Pill app in your Focus settings if
+  you want reminders to come through.
+- **If you remove the app from the Home Screen**, the reminders stop. Add it again and save your
+  schedule; notifications have to be turned on again too.
+- **Changing time zone**: the reminder time follows the time zone the phone had when you last tapped
+  **Save schedule**. Save again after travelling.
+- **What the server stores**: a random id for the phone, its push address, the schedule, and the days
+  marked as taken. No name, email or other personal details.
+- **Cost**: well within Cloudflare's free plan (about 1,500 Worker runs a day).
+
+## Running it locally
+
+```powershell
+cd worker
+```
+```powershell
+npm run db:init:local
+```
+
+Create `worker/.dev.vars` with your keys (this file is not committed):
+
+```
+VAPID_PUBLIC_KEY=...
+VAPID_PRIVATE_KEY=...
+```
+
+Start the Worker (with a URL to trigger the every-minute job by hand):
+
+```powershell
+npm run dev
+```
+
+Trigger the reminder job once: open `http://localhost:8787/__scheduled?cron=*+*+*+*+*`.
+
+Serve the `docs` folder on port 8080 with any static file server and open `http://localhost:8080`.
+Push notifications themselves only work on the real phone with the deployed Worker.
+
+Tests (push encryption and schedule logic):
+
+```powershell
+npm test
+```
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `docs/index.html`, `app.js`, `style.css` | The app's screen and logic |
+| `docs/sw.js` | Service worker: shows notifications, offline support |
+| `docs/config.js` | Address of the Worker |
+| `docs/manifest.webmanifest`, `icons/` | Home Screen name and icon |
+| `worker/src/index.js` | API for the app + the every-minute reminder job |
+| `worker/src/schedule.js` | Pill cycle and reminder timing rules |
+| `worker/src/push.js` | Sends encrypted Web Push messages (no extra libraries) |
+| `worker/schema.sql` | Database tables |
+| `worker/wrangler.toml` | Worker settings: schedule, database, public settings |

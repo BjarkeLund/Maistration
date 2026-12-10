@@ -1,0 +1,22 @@
+name = "pill-reminder"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+# Run the reminder check every minute (Cloudflare cron runs in UTC; the code
+# converts to each user's own time zone).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# Where the PWA is hosted. Origin only: no path, no trailing slash.
+ALLOWED_ORIGINS = "https://YOUR-GITHUB-USERNAME.github.io,http://localhost:8080"
+# Contact for the push services (Apple requires a mailto: or https: URL).
+VAPID_SUBJECT = "mailto:you@example.com"
+# From `npm run vapid`. The private key goes in a secret, never here.
+VAPID_PUBLIC_KEY = "REPLACE_WITH_PUBLIC_KEY"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pill-reminder"
+# From `npx wrangler d1 create pill-reminder`.
+database_id = "REPLACE_WITH_DATABASE_ID"
