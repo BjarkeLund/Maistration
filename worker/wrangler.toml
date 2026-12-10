@@ -11,12 +11,12 @@ crons = ["* * * * *"]
 # Where the PWA is hosted. Origin only: no path, no trailing slash.
 ALLOWED_ORIGINS = "https://bjarkelund.github.io,http://localhost:8080"
 # Contact for the push services (Apple requires a mailto: or https: URL).
-VAPID_SUBJECT = "mailto:you@example.com"
+VAPID_SUBJECT = "https://bjarkelund.github.io/Maistration/"
 # From `npm run vapid`. The private key goes in a secret, never here.
-VAPID_PUBLIC_KEY = "REPLACE_WITH_PUBLIC_KEY"
+VAPID_PUBLIC_KEY = "BM71T97-TfAiN07tJp60en7sHR7oQ-lComBZqy1roMoTQT3yENyqL66SffkhC-_KAXNa0TkxEFA2qD3ETPbd_38"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "pill-reminder"
 # From `npx wrangler d1 create pill-reminder`.
-database_id = "REPLACE_WITH_DATABASE_ID"
+database_id = "43aef2be-9b68-4efb-8188-4f08c11a9087"

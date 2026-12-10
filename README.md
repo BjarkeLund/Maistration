@@ -67,7 +67,8 @@ npx wrangler secret put VAPID_PRIVATE_KEY
 
 Also edit in `wrangler.toml`:
 
-- `VAPID_SUBJECT`: `mailto:` and an email address of yours. Apple requires a real-looking contact.
+- `VAPID_SUBJECT` is the contact sent to the push services (Apple, Google, Mozilla). It is set to
+  the app's website, so no email address is needed.
 - `ALLOWED_ORIGINS` is already set to `https://bjarkelund.github.io` (where the app is hosted).
 
 Deploy:
