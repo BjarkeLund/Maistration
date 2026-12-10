@@ -219,9 +219,13 @@ function renderHome() {
       <p class="center-main">${t("takenAt", { time: fmtTime(today.takenAt) })}</p>
       <button class="link" data-undo="${today.day}">${t("undo")}</button>`;
   } else if (today.isPillDay) {
+    const when = today.snoozedUntil
+      ? t("snoozedUntil", { time: today.snoozedUntil })
+      : t("reminderAt", { time: s.reminderTime });
     center = `
-      <p class="center-sub">${t("reminderAt", { time: s.reminderTime })}</p>
-      <button class="take-btn" data-take="${today.day}">${t("pillTaken")}</button>`;
+      <p class="center-sub">${when}</p>
+      <button class="take-btn" data-take="${today.day}">${t("pillTaken")}</button>
+      <button class="link snooze-btn" data-snooze>${t("snooze")}</button>`;
   } else if (!model.started) {
     center = `
       <p class="center-main">${t("notStarted", { date: fmtDay(s.startDate, { day: "numeric", month: "short" }) })}</p>
@@ -244,6 +248,7 @@ function renderSettings() {
   $("back").hidden = !state;
   $("extra-settings").hidden = !state;
   $("show-ovulation").checked = Boolean(state?.settings.showOvulation);
+  $("spicy").checked = state ? state.settings.spicy !== false : true;
   updatePreview();
 }
 
@@ -370,6 +375,41 @@ async function setTaken(day, taken) {
   if (taken) clearDelivered();
 }
 
+/** Show a <dialog> and resolve with the value of the button that closed it. */
+function ask(dialog) {
+  return new Promise((resolve) => {
+    dialog.returnValue = "";
+    dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
+    dialog.showModal();
+  });
+}
+
+async function confirmTaken(day) {
+  const yesterday = day !== state.today.day;
+  $("confirm-title").textContent = t(yesterday ? "confirmYesterdayTitle" : "confirmTitle");
+  $("confirm-body").textContent = t(yesterday ? "confirmYesterdayBody" : "confirmBody");
+  return (await ask($("confirm-dialog"))) === "yes";
+}
+
+async function chooseSnooze() {
+  // Grey out lengths that would run past midnight (same rule as the server).
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const [h, m] = state.settings.reminderTime.split(":").map(Number);
+  const from = Math.max(nowMinutes, h * 60 + m);
+  $("snooze-dialog").querySelectorAll("button[value]:not([value=cancel])").forEach((b) => {
+    b.disabled = from + Number(b.value) > 23 * 60 + 59;
+  });
+  const choice = await ask($("snooze-dialog"));
+  return /^\d+$/.test(choice) ? Number(choice) : null;
+}
+
+async function snooze(minutes) {
+  state = await api(`/api/users/${userId}/snooze`, { method: "POST", body: { minutes } });
+  render();
+  clearDelivered();
+}
+
 // Remove reminders still sitting on the lock screen, and the app badge.
 async function clearDelivered() {
   try {
@@ -385,7 +425,12 @@ async function saveSettings(event) {
   event.preventDefault();
   const button = event.submitter || $("settings").querySelector("button[type=submit]");
   await busy(button, async () => {
-    const body = { ...readForm(), lang, showOvulation: Boolean(state?.settings.showOvulation) };
+    const body = {
+      ...readForm(),
+      lang,
+      showOvulation: Boolean(state?.settings.showOvulation),
+      spicy: state ? state.settings.spicy !== false : true,
+    };
     if (daysBetween(body.startDate, body.stopDate) < 0) throw new Error(t("previewInvalid"));
     const id = userId || crypto.randomUUID();
     state = await api(`/api/users/${id}`, { method: "PUT", body });
@@ -435,11 +480,32 @@ function init() {
   $("wheel-center").addEventListener("click", (e) => {
     const take = e.target.closest("[data-take]");
     const undo = e.target.closest("[data-undo]");
-    if (take) busy(take, () => setTaken(take.dataset.take, true));
+    const snoozeBtn = e.target.closest("[data-snooze]");
+    if (take) {
+      busy(take, async () => {
+        if (await confirmTaken(take.dataset.take)) await setTaken(take.dataset.take, true);
+      });
+    }
     if (undo) busy(undo, () => setTaken(undo.dataset.undo, false));
+    if (snoozeBtn) {
+      busy(snoozeBtn, async () => {
+        const minutes = await chooseSnooze();
+        if (minutes) await snooze(minutes);
+      });
+    }
   });
-  $("yesterday-btn").addEventListener("click", (e) =>
-    busy(e.currentTarget, () => setTaken(state.yesterday.day, true)),
+  const yesterdayBtn = $("yesterday-btn");
+  yesterdayBtn.addEventListener("click", () =>
+    busy(yesterdayBtn, async () => {
+      if (await confirmTaken(state.yesterday.day)) await setTaken(state.yesterday.day, true);
+    }),
+  );
+  const spicyBox = $("spicy");
+  spicyBox.addEventListener("change", () =>
+    busy(spicyBox, async () => {
+      await savePrefs({ spicy: spicyBox.checked });
+      render();
+    }),
   );
   $$(".notify-btn").forEach((b) => b.addEventListener("click", (e) => busy(e.currentTarget, enableNotifications)));
   $("test-btn").addEventListener("click", (e) =>

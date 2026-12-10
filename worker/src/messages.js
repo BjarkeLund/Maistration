@@ -1,87 +1,87 @@
-// Notification texts. Reminder bodies get more frantic the longer the pill
-// isn't marked as taken: entry i is used for REMINDER_OFFSETS[i] in
-// schedule.js (0 = the reminder time, e.g. 20:30). If there are more offsets
-// than bodies, the last body is repeated.
+// Notification texts. With "spicy" on (the default) the reminder bodies get
+// more frantic the longer the pill isn't marked as taken: entry i is used for
+// REMINDER_OFFSETS[i] in schedule.js (0 = the reminder time, e.g. 20:30).
+// If there are more offsets than bodies, the last body is repeated.
+// With "spicy" off, every reminder is the plain MILD text.
 
-export const REMINDER_TITLE = {
+export const LANGS = ["da", "en"];
+
+const SPICY_TITLE = {
   da: "Pille tid!!!!",
   en: "Pill time!!!!",
 };
 
-export const REMINDER_BODIES = {
+export const SPICY_BODIES = {
   da: [
-    "Tag din pille 💊", // +0    20:30
-    "Hallo? Pillen venter stadig på dig.", // +30   21:00
-    "Tag den nu!", // +45   21:15
-    "Seriøst, tag den nu! 😤", // +55   21:25
-    "Pillen er ikke til pynt. TAG DEN.", // +60   21:30
-    "Jeg giver ikke op. Det burde du heller ikke.", // +65   21:35
-    "HVAD LAVER DU, VIL DU BLIVE GRAVID?!?!", // +70   21:40
-    "Tænk på bleskiftene. TAG PILLEN.", // +75   21:45
-    "Det tager 3 sekunder. TRE. SEKUNDER.", // +80   21:50
-    "Pillen føler sig glemt og ensom 😢", // +85   21:55
-    "Klokken er 22. Ved du, hvor din pille er?", // +90   22:00
-    "Jeg er begyndt at øve vuggeviser… 🎶", // +95   22:05
-    "TAG. DEN. PILLE.", // +100  22:10
-    "Skal jeg ringe til din mor?", // +105  22:15
-    "Navneforslag til babyen: Pille-Peter? 👶", // +110  22:20
-    "Det her er IKKE en øvelse! 🚨", // +115  22:25
-    "To timer?! Pillen ligger der STADIG.", // +120  22:30
-    "Mens du læste det her, kunne du have taget den.", // +125  22:35
-    "EN BARNEVOGN KOSTER 8.000 KR. TAG PILLEN.", // +130  22:40
-    "Jeg er bare en notifikation, men jeg er bekymret.", // +135  22:45
-    "PILLE. NU. INGEN UNDSKYLDNINGER.", // +140  22:50
-    "Har du overvejet at tage din pille? Bare en idé. 🙂", // +145  22:55
-    "Snart sengetid. Pillen FØRST!!!", // +150  23:00
-    "AAAAAAAAAH! 😱💊", // +155  23:05
-    "Jeg stopper ikke, før du trykker “Pille taget”.", // +160  23:10
-    "Sidste chance for en rolig nat… TAG DEN!", // +165  23:15
-    "Okay, nu tigger jeg. Vær nu sød. 🙏", // +170  23:20
-    "Næstsidste advarsel. Næsten sidste. TAG DEN!!!", // +175  23:25
-    "Jeg giver op for i aften. Tag den alligevel, og tryk “Pille taget”! 💊", // +180  23:30
+    "Tag din pille", // +0    20:30
+    "TAG PILLEN!", // +30   21:00
+    "Er du ordblind? Tag dig sammen og tag den fucking pille!", // +45   21:15
+    "Har jeg lavet den her app til dig uden grund, lock in idiot", // +55   21:25
+    "Jaer ok, nu begynder jeg at spamme", // +60   21:30
+    "TAG DEN!!!!!!!!!!", // +65   21:35
+    "Lorte unge, tag dig SAMMEN!", // +70   21:40
+    "En barnevogn koster fuCKING 8000 KR!!!!", // +75   21:45
+    "DSB's BARSELSOVERENSKOMST ER FULDSTÆNDIGT PIS!!!!", // +80   21:50
+    "Hov, er man en lille fucktard som gerne vil babytrap sin kæreste?", // +85   21:55
+    "Du tager sgu selv på abortklinikken du gør", // +90   22:00
+    "Skal jeg tage den lille lortepille for dig?", // +95   22:05
+    "Så nu har jeg fandme taget en, din tur!", // +100  22:10
+    "Jeg løj, kan ikke sluge sådan en *GigA PiLlE*", // +105  22:15
+    "Honest, tror bare jeg bliver gay, så er der ingen pregnancy scare", // +110  22:20
+    "Sidste change rødhætte, slug eller bliv slugt", // +115  22:25
+    "Æd lort, så skriver jeg I morgen tidligt igen hvis du skal være sådan", // +120  22:30
   ],
   en: [
-    "Take your pill 💊",
-    "Hello? Your pill is still waiting for you.",
-    "Take it now!",
-    "Seriously, take it now! 😤",
-    "The pill is not a decoration. TAKE IT.",
-    "I'm not giving up. Neither should you.",
-    "WHAT ARE YOU DOING, DO YOU WANT TO GET PREGNANT?!?!",
-    "Think of the nappy changes. TAKE THE PILL.",
-    "It takes 3 seconds. THREE. SECONDS.",
-    "Your pill feels forgotten and lonely 😢",
-    "It's 10 pm. Do you know where your pill is?",
-    "I've started practising lullabies… 🎶",
-    "TAKE. THE. PILL.",
-    "Should I call your mum?",
-    "Baby name idea: Pill-ip? 👶",
-    "This is NOT a drill! 🚨",
-    "Two hours?! The pill is STILL there.",
-    "In the time it took to read this, you could have taken it.",
-    "A PRAM COSTS A FORTUNE. TAKE THE PILL.",
-    "I'm just a notification, but I'm worried.",
-    "PILL. NOW. NO EXCUSES.",
-    "Have you considered taking your pill? Just an idea. 🙂",
-    "Bedtime soon. Pill FIRST!!!",
-    "AAAAAAAAAH! 😱💊",
-    "I won't stop until you tap “Pill taken”.",
-    "Last chance for a quiet night… TAKE IT!",
-    "Okay, now I'm begging. Please. 🙏",
-    "Second-to-last warning. Almost last. TAKE IT!!!",
-    "I give up for tonight. Take it anyway, and tap “Pill taken”! 💊",
+    "Take your pill",
+    "TAKE THE PILL!",
+    "Can't you read? Get it together and take the fucking pill!",
+    "Did I make this app for you for no reason? Lock in, idiot",
+    "Yeah ok, now I'm starting to spam",
+    "TAKE IT!!!!!!!!!!",
+    "You little brat, get it TOGETHER!",
+    "A pram costs a fuCKING 8000 KR!!!!",
+    "DSB'S PARENTAL LEAVE AGREEMENT IS COMPLETE SHIT!!!!",
+    "Oh, are we a little fucktard who wants to baby-trap your partner?",
+    "You're going to the abortion clinic on your own, you are",
+    "Should I take the stupid little pill for you?",
+    "Right, now I've damn well taken one, your turn!",
+    "I lied, can't swallow such a *GiGa PiLl*",
+    "Honestly, I think I'll just turn gay, then there's no pregnancy scare",
+    "Last chance, Little Red Riding Hood, swallow or be swallowed",
+    "Eat shit, I'll write again tomorrow morning if you're going to be like that",
   ],
 };
 
-export const MISSED = {
+const MILD = {
+  da: { title: "Husk din pille;D", body: "" },
+  en: { title: "Remember your pill;D", body: "" },
+};
+
+const MISSED_SPICY = {
   da: {
-    title: "Tog du pillen i går? 🤔",
-    body: "Gårsdagens pille blev aldrig markeret som taget. Tjek dit pilleark for en sikkerheds skyld.",
+    title: "🚨🔴❗️🛑 !!!VIGTIG!!!! 🛑❗️🔴🚨 Tog du pillen igår?",
+    body: "Banker dig hvis du ikke lige tager dig sammen her, jeg kommer til at være en forfærdelig far, det håber jeg du ved",
   },
   en: {
-    title: "Did you take yesterday's pill? 🤔",
-    body: "Yesterday's pill was never marked as taken. Check your pack to be sure.",
+    title: "🚨🔴❗️🛑 !!!IMPORTANT!!!! 🛑❗️🔴🚨 Did you take the pill yesterday?",
+    body: "I'll beat you up if you don't get it together here, I'm going to be a terrible dad, I hope you know that",
   },
+};
+
+const MISSED_MILD = {
+  da: {
+    title: "Tog du pillen i går?",
+    body: "Gårsdagens pille blev ikke markeret som taget. Tjek dit pilleark for en sikkerheds skyld.",
+  },
+  en: {
+    title: "Did you take yesterday's pill?",
+    body: "Yesterday's pill wasn't marked as taken. Check your pack to be sure.",
+  },
+};
+
+const NEW_PACK = {
+  da: { title: "Husk ny pakke i dag", body: "Du starter ny pakke i dag" },
+  en: { title: "New pack today", body: "You start a new pack today" },
 };
 
 export const TEST = {
@@ -89,12 +89,15 @@ export const TEST = {
   en: { title: "Pill time!!!!", body: "Test message: notifications are working 🎉" },
 };
 
-export const LANGS = ["da", "en"];
-
-/** The notification for a due reminder (from dueNotifications). */
-export function messageFor(lang, kind, reminderIndex) {
+/**
+ * The notification for a due reminder (from dueNotifications).
+ * kind: "first" | "repeat" | "missed" | "newpack"; index: position in REMINDER_OFFSETS.
+ */
+export function messageFor(lang, kind, index, spicy = true) {
   const l = LANGS.includes(lang) ? lang : "da";
-  if (kind === "missed") return MISSED[l];
-  const bodies = REMINDER_BODIES[l];
-  return { title: REMINDER_TITLE[l], body: bodies[Math.min(reminderIndex, bodies.length - 1)] };
+  if (kind === "newpack") return NEW_PACK[l];
+  if (kind === "missed") return (spicy ? MISSED_SPICY : MISSED_MILD)[l];
+  if (!spicy) return MILD[l];
+  const bodies = SPICY_BODIES[l];
+  return { title: SPICY_TITLE[l], body: bodies[Math.min(index, bodies.length - 1)] };
 }

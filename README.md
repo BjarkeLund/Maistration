@@ -11,11 +11,17 @@ A small iPhone app (a PWA) that reminds you to take your birth control pill.
 - You set the **first pill day**, the **last pill day** and the **break** (for example 21 pill days,
   then 7 days off). The cycle repeats from there. A break of 0 means no break.
 - On pill days you get a notification at the **daily reminder** time (default 20:30).
-- Until you open the app and tap **I've taken it**, more reminders follow: after 30 minutes, then
-  15, then 10, then every 5 minutes, for up to 3 hours after the first one (20:30 → 23:30).
-- If a pill day ends without being marked, you get a **"Did you take yesterday's pill?"**
-  notification the next morning (default 09:00). The app then shows an **I did take it** button for
-  yesterday.
+- Until you open the app, tap **Pille taget** and confirm with **Ja**, more reminders follow: after
+  30 minutes, then 15, then 10, then every 5 minutes, up to 2 hours after the first one
+  (20:30 → 22:30, 17 reminders).
+- **Udsæt** (snooze) pauses today's reminders for 15 min – 2 hours; after that they start over from
+  the first one. Snoozing before the reminder time delays the first reminder instead.
+- If a pill day ends without being marked, you get a **"Tog du pillen igår?"** notification the next
+  morning (default 09:00). The app then shows an **I did take it** button for yesterday.
+- On the first day of each pack, a **"Husk ny pakke i dag"** notification comes an hour after the
+  morning check (default 10:00).
+- **Grove notifikationer** (on by default, in **Skift skema**) makes the reminder texts more and
+  more frantic. Turned off, every reminder just says "Husk din pille;D".
 
 To change the reminder pattern, edit `REMINDER_OFFSETS` / `LAST_REMINDER_OFFSET` in
 [worker/src/schedule.js](worker/src/schedule.js). The notification texts (Danish and English, one per
@@ -33,6 +39,9 @@ file once against the live database, before deploying the Worker:
 
 ```powershell
 npx wrangler d1 execute pill-reminder --remote --file=migrations/0002_lang_ovulation.sql
+```
+```powershell
+npx wrangler d1 execute pill-reminder --remote --file=migrations/0003_spicy_snooze.sql
 ```
 
 ## One-time setup

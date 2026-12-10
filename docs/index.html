@@ -80,6 +80,12 @@
 
       <section id="extra-settings" class="card" hidden>
         <label class="toggle">
+          <input type="checkbox" id="spicy">
+          <span data-i18n="spicy"></span>
+        </label>
+        <p class="muted small" data-i18n="spicyHelp"></p>
+        <hr>
+        <label class="toggle">
           <input type="checkbox" id="show-ovulation">
           <span data-i18n="showOvulation"></span>
         </label>
@@ -98,6 +104,33 @@
 
     <p id="error" class="error" role="alert" hidden></p>
   </main>
+
+  <!-- "Have you taken it?" confirmation -->
+  <dialog id="confirm-dialog" class="sheet">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-body" class="muted"></p>
+      <div class="stack">
+        <button value="yes" data-i18n="confirmYes"></button>
+        <button value="cancel" class="secondary" data-i18n="cancel"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Snooze choices -->
+  <dialog id="snooze-dialog" class="sheet">
+    <form method="dialog">
+      <h2 data-i18n="snoozeTitle"></h2>
+      <p class="muted" data-i18n="snoozeHelp"></p>
+      <div class="snooze-grid">
+        <button value="15" class="secondary" data-i18n="snooze15"></button>
+        <button value="30" class="secondary" data-i18n="snooze30"></button>
+        <button value="60" class="secondary" data-i18n="snooze60"></button>
+        <button value="120" class="secondary" data-i18n="snooze120"></button>
+      </div>
+      <button value="cancel" class="link wide" data-i18n="cancel"></button>
+    </form>
+  </dialog>
   <script src="config.js"></script>
   <script src="i18n.js"></script>
   <script src="wheel.js"></script>

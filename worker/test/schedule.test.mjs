@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { REMINDER_OFFSETS, dueNotifications, isPillDay, localNow, nextPillDay } from "../src/schedule.js";
+import {
+  REMINDER_OFFSETS,
+  dueNotifications,
+  isPackStart,
+  isPillDay,
+  localNow,
+  nextPillDay,
+  snoozeStart,
+} from "../src/schedule.js";
 
 const user = {
   start_date: "2026-12-01",
@@ -35,7 +43,8 @@ test("no break means every day", () => {
 
 test("reminder offsets: 0, +30, +15, +10, then every 5 min", () => {
   assert.deepEqual(REMINDER_OFFSETS.slice(0, 7), [0, 30, 45, 55, 60, 65, 70]);
-  assert.equal(REMINDER_OFFSETS.at(-1), 180);
+  assert.equal(REMINDER_OFFSETS.at(-1), 120);
+  assert.equal(REMINDER_OFFSETS.length, 17);
 });
 
 test("evening reminders fire at the right minutes", () => {
@@ -48,7 +57,8 @@ test("evening reminders fire at the right minutes", () => {
   }
   const times = sent.map((s) => `${String(Math.floor(s.at / 60)).padStart(2, "0")}:${String(s.at % 60).padStart(2, "0")}`);
   assert.deepEqual(times.slice(0, 6), ["20:30", "21:00", "21:15", "21:25", "21:30", "21:35"]);
-  assert.equal(times.at(-1), "23:30");
+  assert.equal(times.at(-1), "22:30");
+  assert.equal(sent.length, 17);
   assert.equal(sent[0].kind, "first");
   assert.equal(sent[1].kind, "repeat");
 });
@@ -78,6 +88,31 @@ test("late reminder window crossing midnight belongs to the previous day", () =>
   const u = { ...user, reminder_time: "23:00" };
   const due = dueNotifications(u, at("2026-12-11", "00:30"));
   assert.deepEqual(due, [{ day: "2026-12-10", slot: 90, index: 10, kind: "repeat" }]);
+});
+
+test("snooze restarts the reminders from the snooze time", () => {
+  // Snoozed at 21:10 for 30 minutes: reminders restart at 21:40.
+  const start = snoozeStart(user, 21 * 60 + 10, 30);
+  assert.equal(start, 21 * 60 + 40);
+  const snoozes = { "2026-12-10": start };
+  assert.deepEqual(dueNotifications(user, at("2026-12-10", "21:15"), snoozes), []);
+  assert.deepEqual(dueNotifications(user, at("2026-12-10", "21:40"), snoozes).map((n) => [n.slot, n.index]), [[0, 0]]);
+  assert.deepEqual(dueNotifications(user, at("2026-12-10", "22:10"), snoozes).map((n) => n.slot), [30]);
+});
+
+test("snoozing before the reminder time delays the first reminder", () => {
+  assert.equal(snoozeStart(user, 18 * 60, 60), 21 * 60 + 30); // 20:30 + 1 h
+  assert.equal(snoozeStart(user, 23 * 60 + 30, 60), null); // past midnight: refused
+});
+
+test("new pack reminder an hour after the morning check", () => {
+  assert.equal(isPackStart(user, "2026-12-01"), true);
+  assert.equal(isPackStart(user, "2026-12-29"), true);
+  assert.equal(isPackStart(user, "2026-12-10"), false);
+  assert.deepEqual(dueNotifications(user, at("2026-12-29", "10:00")), [
+    { day: "2026-12-29", slot: -2, index: -1, kind: "newpack" },
+  ]);
+  assert.deepEqual(dueNotifications(user, at("2026-12-30", "10:00")), []);
 });
 
 test("localNow converts UTC to Copenhagen time, including summer time", () => {

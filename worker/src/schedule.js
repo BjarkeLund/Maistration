@@ -2,8 +2,9 @@
 
 // Minutes after the reminder time at which a notification is sent while the
 // pill is not marked as taken: first at 0, then +30, +15, +10, then every
-// 5 minutes until LAST_REMINDER_OFFSET (3 hours after the first reminder).
-export const LAST_REMINDER_OFFSET = 180;
+// 5 minutes until LAST_REMINDER_OFFSET (2 hours after the first reminder):
+// 17 reminders in total.
+export const LAST_REMINDER_OFFSET = 120;
 export const REMINDER_OFFSETS = (() => {
   const offsets = [0, 30, 45, 55, 60];
   for (let m = 65; m <= LAST_REMINDER_OFFSET; m += 5) offsets.push(m);
@@ -18,6 +19,14 @@ export const GRACE_MINUTES = 4;
 // Slot number used in reminder_log for the "did you take yesterday's pill?"
 // notification the next morning.
 export const MISSED_SLOT = -1;
+
+// Slot for the "new pack today" notification, sent NEW_PACK_DELAY minutes
+// after the morning check on the first day of each pack.
+export const NEW_PACK_SLOT = -2;
+export const NEW_PACK_DELAY = 60;
+
+// Latest local time (minutes after midnight) a snooze can move reminders to.
+export const LATEST_SNOOZE = 23 * 60 + 59;
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -98,13 +107,18 @@ export function nextPillDay(user, day) {
 /**
  * The notifications that may be due for `user` at local time `now`
  * (from localNow). Each is { day, slot, index, kind }: kind is "first",
- * "repeat" or "missed", and index is the position in REMINDER_OFFSETS
- * (-1 for "missed"), used to pick the message text. The caller still has to skip days already marked
- * as taken and slots already sent (reminder_log).
+ * "repeat", "missed" or "newpack", and index is the position in
+ * REMINDER_OFFSETS (-1 otherwise), used to pick the message text.
+ *
+ * `snoozes` maps a day to the minutes after that day's midnight at which
+ * its reminders (re)start, when the user snoozed; otherwise they start at
+ * reminder_time.
+ *
+ * The caller still has to skip pill days already marked as taken and
+ * slots already sent (reminder_log).
  */
-export function dueNotifications(user, now) {
+export function dueNotifications(user, now, snoozes = {}) {
   const due = [];
-  const reminderAt = parseTime(user.reminder_time);
   const yesterday = addDays(now.day, -1);
 
   // Evening reminders. Yesterday is included in case the reminder window
@@ -114,7 +128,7 @@ export function dueNotifications(user, now) {
     [yesterday, now.minutes + 1440],
   ]) {
     if (!isPillDay(user, day)) continue;
-    const since = minutesNow - reminderAt;
+    const since = minutesNow - (snoozes[day] ?? parseTime(user.reminder_time));
     if (since < 0 || since > LAST_REMINDER_OFFSET + GRACE_MINUTES) continue;
     let index = -1;
     REMINDER_OFFSETS.forEach((o, i) => {
@@ -140,5 +154,31 @@ export function dueNotifications(user, now) {
     due.push({ day: yesterday, slot: MISSED_SLOT, index: -1, kind: "missed" });
   }
 
+  // "New pack today", an hour after the morning check on a pack's first day.
+  const sinceNewPack = sinceMorning - NEW_PACK_DELAY;
+  if (sinceNewPack >= 0 && sinceNewPack <= GRACE_MINUTES && isPackStart(user, now.day)) {
+    due.push({ day: now.day, slot: NEW_PACK_SLOT, index: -1, kind: "newpack" });
+  }
+
   return due;
+}
+
+/** True on the first pill day of every pack (the very first one included). */
+export function isPackStart(user, day) {
+  const diff = daysBetween(user.start_date, day);
+  return diff >= 0 && diff % (user.days_on + user.days_off) === 0;
+}
+
+/**
+ * When reminders should (re)start after snoozing for `minutes` at local
+ * time `nowMinutes`: counted from now, or from the reminder time if that
+ * hasn't come yet. Returns null if that would be past LATEST_SNOOZE.
+ */
+export function snoozeStart(user, nowMinutes, minutes) {
+  const start = Math.max(nowMinutes, parseTime(user.reminder_time)) + minutes;
+  return start <= LATEST_SNOOZE ? start : null;
+}
+
+export function formatMinutes(m) {
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }

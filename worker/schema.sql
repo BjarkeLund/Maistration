@@ -11,7 +11,16 @@ CREATE TABLE IF NOT EXISTS users (
   created_day   TEXT NOT NULL,    -- local day the user first saved settings
   updated_at    TEXT NOT NULL,
   lang          TEXT NOT NULL DEFAULT 'da',     -- 'da' or 'en': app and notification language
-  show_ovulation INTEGER NOT NULL DEFAULT 0     -- 1 = show estimated ovulation on the wheel
+  show_ovulation INTEGER NOT NULL DEFAULT 0,    -- 1 = show estimated ovulation on the wheel
+  spicy         INTEGER NOT NULL DEFAULT 1      -- 1 = frantic reminder texts, 0 = plain "Husk din pille;D"
+);
+
+-- Snoozed reminders: on `day`, reminders restart from start_at instead of reminder_time.
+CREATE TABLE IF NOT EXISTS snooze (
+  user_id  TEXT NOT NULL,
+  day      TEXT NOT NULL,
+  start_at INTEGER NOT NULL, -- minutes after the day's local midnight
+  PRIMARY KEY (user_id, day)
 );
 
 -- Days the pill was marked as taken.
@@ -23,7 +32,8 @@ CREATE TABLE IF NOT EXISTS taken (
 );
 
 -- Notifications already sent, so each one goes out once.
--- slot = minutes after the reminder time, or -1 for the next-morning check.
+-- slot = minutes after the reminder time, -1 for the next-morning check,
+-- -2 for "new pack today".
 CREATE TABLE IF NOT EXISTS reminder_log (
   user_id TEXT NOT NULL,
   day     TEXT NOT NULL,

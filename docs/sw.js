@@ -1,5 +1,5 @@
 // Service worker: shows push notifications and keeps the app working offline.
-const CACHE = "pill-v3";
+const CACHE = "pill-v4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -54,7 +54,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     Promise.all([
       self.registration.showNotification(title, {
-        body: data.body || "Open the app to mark your pill as taken.",
+        body: data.body ?? "",
         icon: "icons/icon-192.png",
         badge: "icons/icon-192.png",
         tag: data.tag,
