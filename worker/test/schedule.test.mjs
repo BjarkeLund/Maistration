@@ -64,7 +64,7 @@ test("no reminders on break days", () => {
 
 test("morning check for yesterday", () => {
   assert.deepEqual(dueNotifications(user, at("2026-12-11", "09:00")), [
-    { day: "2026-12-10", slot: -1, kind: "missed" },
+    { day: "2026-12-10", slot: -1, index: -1, kind: "missed" },
   ]);
   // Yesterday (21st) was the last pill day, so the 22nd still gets a check.
   assert.equal(dueNotifications(user, at("2026-12-22", "09:00")).length, 1);
@@ -77,7 +77,7 @@ test("morning check for yesterday", () => {
 test("late reminder window crossing midnight belongs to the previous day", () => {
   const u = { ...user, reminder_time: "23:00" };
   const due = dueNotifications(u, at("2026-12-11", "00:30"));
-  assert.deepEqual(due, [{ day: "2026-12-10", slot: 90, kind: "repeat" }]);
+  assert.deepEqual(due, [{ day: "2026-12-10", slot: 90, index: 10, kind: "repeat" }]);
 });
 
 test("localNow converts UTC to Copenhagen time, including summer time", () => {

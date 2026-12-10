@@ -1,6 +1,7 @@
 {
-  "name": "Pill Reminder",
-  "short_name": "Pill",
+  "name": "Pillepåmindelse",
+  "short_name": "Pille",
+  "lang": "da",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

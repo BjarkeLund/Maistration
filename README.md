@@ -17,8 +17,23 @@ A small iPhone app (a PWA) that reminds you to take your birth control pill.
   notification the next morning (default 09:00). The app then shows an **I did take it** button for
   yesterday.
 
-To change the reminder pattern, edit `REMINDER_OFFSETS` / `LAST_REMINDER_OFFSET` and the notification
-texts (`MESSAGES`) in [worker/src/schedule.js](worker/src/schedule.js), then deploy again.
+To change the reminder pattern, edit `REMINDER_OFFSETS` / `LAST_REMINDER_OFFSET` in
+[worker/src/schedule.js](worker/src/schedule.js). The notification texts (Danish and English, one per
+reminder, getting more frantic) are in [worker/src/messages.js](worker/src/messages.js). Deploy again
+after changing either (`npm run deploy` in `worker`).
+
+The app is in Danish by default, with an English switch at the top. The language chosen also decides
+the language of the notifications. The home screen shows a cycle wheel with pill days, the break
+(menstruation) and, if turned on in **Skift skema**, an estimated ovulation window.
+
+### Database changes
+
+`worker/migrations/` holds changes for a database created with an older `schema.sql`. Run each new
+file once against the live database, before deploying the Worker:
+
+```powershell
+npx wrangler d1 execute pill-reminder --remote --file=migrations/0002_lang_ovulation.sql
+```
 
 ## One-time setup
 

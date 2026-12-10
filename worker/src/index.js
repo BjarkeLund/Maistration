@@ -1,6 +1,6 @@
+import { LANGS, TEST, messageFor } from "./messages.js";
 import { sendPush } from "./push.js";
 import {
-  MESSAGES,
   addDays,
   daysBetween,
   dueNotifications,
@@ -67,6 +67,8 @@ async function route(request, env) {
 
 async function saveSettings(env, id, body) {
   const { startDate, stopDate, breakDays, reminderTime, morningTime, timezone } = body || {};
+  const lang = LANGS.includes(body?.lang) ? body.lang : "da";
+  const showOvulation = body?.showOvulation === true ? 1 : 0;
   if (!isValidDay(startDate) || !isValidDay(stopDate)) return json({ error: "Invalid start or stop date" }, 400);
   const daysOn = daysBetween(startDate, stopDate) + 1;
   if (daysOn < 1 || daysOn > 366) return json({ error: "Stop date must be on or after the start date" }, 400);
@@ -76,14 +78,15 @@ async function saveSettings(env, id, body) {
 
   const today = localNow(new Date(), timezone).day;
   await env.DB.prepare(
-    `INSERT INTO users (id, start_date, days_on, days_off, reminder_time, morning_time, timezone, created_day, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+    `INSERT INTO users (id, start_date, days_on, days_off, reminder_time, morning_time, timezone, created_day, updated_at, lang, show_ovulation)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
      ON CONFLICT(id) DO UPDATE SET
        start_date = excluded.start_date, days_on = excluded.days_on, days_off = excluded.days_off,
        reminder_time = excluded.reminder_time, morning_time = excluded.morning_time,
-       timezone = excluded.timezone, updated_at = excluded.updated_at`,
+       timezone = excluded.timezone, updated_at = excluded.updated_at,
+       lang = excluded.lang, show_ovulation = excluded.show_ovulation`,
   )
-    .bind(id, startDate, daysOn, breakDays, reminderTime, morningTime, timezone, today, new Date().toISOString())
+    .bind(id, startDate, daysOn, breakDays, reminderTime, morningTime, timezone, today, new Date().toISOString(), lang, showOvulation)
     .run();
   return json(await status(env, await getUser(env, id)));
 }
@@ -121,7 +124,7 @@ async function markTaken(env, user, body, taken) {
 
 async function sendTest(env, user) {
   if (!user.subscription) return json({ error: "Notifications are not enabled on this device" }, 400);
-  const result = await push(env, user, { ...MESSAGES.test, tag: "test" }, 300);
+  const result = await push(env, user, { ...(TEST[user.lang] || TEST.da), tag: "test" }, 300);
   if (!result.ok) return json({ error: `Push service answered ${result.status}`, detail: result.error }, 502);
   return json({ ok: true });
 }
@@ -159,6 +162,8 @@ async function status(env, user) {
       reminderTime: user.reminder_time,
       morningTime: user.morning_time,
       timezone: user.timezone,
+      lang: user.lang,
+      showOvulation: Boolean(user.show_ovulation),
     },
     hasSubscription: Boolean(user.subscription),
     today: dayInfo(now.day),
@@ -187,7 +192,7 @@ async function runReminders(env, date) {
 
 async function remindUser(env, user, date) {
   const now = localNow(date, user.timezone);
-  for (const { day, slot, kind } of dueNotifications(user, now)) {
+  for (const { day, slot, index, kind } of dueNotifications(user, now)) {
     const taken = await env.DB.prepare("SELECT 1 FROM taken WHERE user_id = ?1 AND day = ?2")
       .bind(user.id, day)
       .first();
@@ -201,7 +206,8 @@ async function remindUser(env, user, date) {
       .run();
     if (claim.meta.changes === 0) continue;
 
-    const result = await push(env, user, { ...MESSAGES[kind], tag: `${kind}-${day}-${slot}` }, kind === "missed" ? 6 * 3600 : 900);
+    const message = messageFor(user.lang, kind, index);
+    const result = await push(env, user, { ...message, tag: `${kind}-${day}-${slot}` }, kind === "missed" ? 6 * 3600 : 900);
     if (result.gone) break;
   }
 }

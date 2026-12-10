@@ -97,8 +97,9 @@ export function nextPillDay(user, day) {
 
 /**
  * The notifications that may be due for `user` at local time `now`
- * (from localNow). Each is { day, slot, kind } where kind is "first",
- * "repeat" or "missed". The caller still has to skip days already marked
+ * (from localNow). Each is { day, slot, index, kind }: kind is "first",
+ * "repeat" or "missed", and index is the position in REMINDER_OFFSETS
+ * (-1 for "missed"), used to pick the message text. The caller still has to skip days already marked
  * as taken and slots already sent (reminder_log).
  */
 export function dueNotifications(user, now) {
@@ -115,10 +116,13 @@ export function dueNotifications(user, now) {
     if (!isPillDay(user, day)) continue;
     const since = minutesNow - reminderAt;
     if (since < 0 || since > LAST_REMINDER_OFFSET + GRACE_MINUTES) continue;
-    let slot = null;
-    for (const o of REMINDER_OFFSETS) if (o <= since) slot = o;
-    if (slot !== null && since - slot <= GRACE_MINUTES) {
-      due.push({ day, slot, kind: slot === 0 ? "first" : "repeat" });
+    let index = -1;
+    REMINDER_OFFSETS.forEach((o, i) => {
+      if (o <= since) index = i;
+    });
+    const slot = REMINDER_OFFSETS[index];
+    if (index >= 0 && since - slot <= GRACE_MINUTES) {
+      due.push({ day, slot, index, kind: slot === 0 ? "first" : "repeat" });
     }
   }
 
@@ -133,27 +137,8 @@ export function dueNotifications(user, now) {
     isPillDay(user, yesterday) &&
     yesterday >= user.created_day
   ) {
-    due.push({ day: yesterday, slot: MISSED_SLOT, kind: "missed" });
+    due.push({ day: yesterday, slot: MISSED_SLOT, index: -1, kind: "missed" });
   }
 
   return due;
 }
-
-export const MESSAGES = {
-  first: {
-    title: "Time for your pill 💊",
-    body: "Take your pill, then open the app and tap “I've taken it”.",
-  },
-  repeat: {
-    title: "Reminder: pill not marked yet",
-    body: "Today's pill isn't marked as taken. Take it now and tap “I've taken it”.",
-  },
-  missed: {
-    title: "Did you take yesterday's pill?",
-    body: "Yesterday's pill was never marked as taken. Check your pack to be sure.",
-  },
-  test: {
-    title: "Test notification ✅",
-    body: "Notifications are working.",
-  },
-};

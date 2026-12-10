@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS users (
   morning_time  TEXT NOT NULL,    -- HH:MM local time of the "yesterday's pill?" check
   timezone      TEXT NOT NULL,    -- IANA name, e.g. Europe/Copenhagen
   created_day   TEXT NOT NULL,    -- local day the user first saved settings
-  updated_at    TEXT NOT NULL
+  updated_at    TEXT NOT NULL,
+  lang          TEXT NOT NULL DEFAULT 'da',     -- 'da' or 'en': app and notification language
+  show_ovulation INTEGER NOT NULL DEFAULT 0     -- 1 = show estimated ovulation on the wheel
 );
 
 -- Days the pill was marked as taken.
