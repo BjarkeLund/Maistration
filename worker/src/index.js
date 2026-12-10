@@ -207,10 +207,11 @@ async function remindUser(env, user, date) {
 }
 
 async function push(env, user, payload, ttl) {
+  // trim(): secrets pasted or piped in can pick up a trailing line break.
   const result = await sendPush(JSON.parse(user.subscription), payload, {
-    subject: env.VAPID_SUBJECT,
-    publicKey: env.VAPID_PUBLIC_KEY,
-    privateKey: env.VAPID_PRIVATE_KEY,
+    subject: (env.VAPID_SUBJECT || "").trim(),
+    publicKey: (env.VAPID_PUBLIC_KEY || "").trim(),
+    privateKey: (env.VAPID_PRIVATE_KEY || "").trim(),
   }, { ttl });
   if (result.gone) {
     // The app was removed or notifications were turned off on the phone.
