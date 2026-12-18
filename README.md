@@ -22,6 +22,32 @@ A small iPhone app (a PWA) that reminds you to take your birth control pill.
   morning check (default 10:00).
 - **Grove notifikationer** (on by default, in **Skift skema**) makes the reminder texts more and
   more frantic. Turned off, every reminder just says "Husk din pille;D".
+- When marking a pill as taken, the confirm popup asks for the **time** it was taken (default: now).
+  **Historik** shows these times as a graph for the last 30 or 90 days, with forgotten days marked.
+
+### Partner mode
+
+On first start the app asks who uses the phone: **Jeg tager p-piller** (the normal app) or
+**Jeg er partner**. The partner gets no daily reminders, only:
+
+- **"Pillen er ikke taget"** right after the pill taker's last reminder of the evening, if the pill
+  still isn't marked as taken, and
+- **"Gårsdagens pille blev ikke taget"** with the next-morning check.
+
+To pair: in the pill taker's app open **Skift skema → Partner → Lav parringskode**. The 6-character
+code works once, for 24 hours. Enter it with the access code in the partner's app. The partner can
+see the wheel, today's status and the history, but can't change anything.
+
+### Access code
+
+Setting up a new schedule, and pairing a partner, needs the access code. It is stored as the Worker
+secret `ACCESS_CODE`, not in the repository. To change it, run this in `worker`:
+
+```powershell
+npx wrangler secret put ACCESS_CODE
+```
+
+Phones that are already set up keep working; the code is only checked when a phone is set up.
 
 To change the reminder pattern, edit `REMINDER_OFFSETS` / `LAST_REMINDER_OFFSET` in
 [worker/src/schedule.js](worker/src/schedule.js). The notification texts (Danish and English, one per
@@ -42,6 +68,9 @@ npx wrangler d1 execute pill-reminder --remote --file=migrations/0002_lang_ovula
 ```
 ```powershell
 npx wrangler d1 execute pill-reminder --remote --file=migrations/0003_spicy_snooze.sql
+```
+```powershell
+npx wrangler d1 execute pill-reminder --remote --file=migrations/0004_partners_history.sql
 ```
 
 ## One-time setup
@@ -87,6 +116,12 @@ npm run vapid
 
 ```powershell
 npx wrangler secret put VAPID_PRIVATE_KEY
+```
+
+- Store the **access code** people must enter to set up the app:
+
+```powershell
+npx wrangler secret put ACCESS_CODE
 ```
 
 Also edit in `wrangler.toml`:
@@ -153,6 +188,7 @@ Create `worker/.dev.vars` with your keys (this file is not committed):
 ```
 VAPID_PUBLIC_KEY=...
 VAPID_PRIVATE_KEY=...
+ACCESS_CODE=...
 ```
 
 Start the Worker (with a URL to trigger the every-minute job by hand):
@@ -177,6 +213,8 @@ npm test
 | Path | What it is |
 |---|---|
 | `docs/index.html`, `app.js`, `style.css` | The app's screen and logic |
+| `docs/wheel.js`, `docs/history.js` | The cycle wheel and the history graph |
+| `docs/i18n.js` | Danish and English texts |
 | `docs/sw.js` | Service worker: shows notifications, offline support |
 | `docs/config.js` | Address of the Worker |
 | `docs/manifest.webmanifest`, `icons/` | Home Screen name and icon |

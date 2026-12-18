@@ -31,8 +31,45 @@
       <p data-i18n-html="installBody"></p>
     </section>
 
+    <!-- First start: who uses this phone? -->
+    <div id="view-welcome" hidden>
+      <section class="card">
+        <h2 data-i18n="welcomeTitle"></h2>
+        <p class="muted" data-i18n="welcomeIntro"></p>
+        <div class="stack">
+          <button class="choice" data-role="pill">
+            <strong data-i18n="rolePill"></strong>
+            <span data-i18n="rolePillHelp"></span>
+          </button>
+          <button class="choice secondary" data-role="partner">
+            <strong data-i18n="rolePartner"></strong>
+            <span data-i18n="rolePartnerHelp"></span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Partner: pair with the pill taker's phone -->
+    <div id="view-pair" hidden>
+      <button class="link back" data-go="welcome">‹ <span data-i18n="back"></span></button>
+      <section class="card">
+        <h2 data-i18n="pairTitle"></h2>
+        <p class="muted" data-i18n="pairIntro"></p>
+        <form id="pair-form">
+          <div class="grid">
+            <label><span data-i18n="accessCode"></span>
+              <input name="accessCode" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+            <label><span data-i18n="pairCode"></span>
+              <input name="code" required maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" class="code-input"></label>
+          </div>
+          <button type="submit" class="wide" data-i18n="pairBtn"></button>
+        </form>
+      </section>
+    </div>
+
     <!-- Home: the cycle wheel -->
     <div id="view-home" hidden>
+      <p id="partner-banner" class="muted center" data-i18n="partnerBanner" hidden></p>
       <section class="card wheel-card">
         <div class="wheel">
           <svg id="wheel" viewBox="0 0 400 400" aria-hidden="true"></svg>
@@ -50,21 +87,51 @@
       <section id="notify-home" class="card" hidden>
         <h2 data-i18n="notifications"></h2>
         <p class="notify-status"></p>
-        <button class="notify-btn" data-i18n="notifBtn"></button>
+        <div class="row">
+          <button class="notify-btn" data-i18n="notifBtn"></button>
+          <button class="test-btn secondary" data-i18n="testBtn" hidden></button>
+        </div>
       </section>
 
-      <button id="open-settings" class="wide secondary" data-i18n="changeSchedule"></button>
+      <div class="stack">
+        <button class="wide secondary" data-go="history" data-i18n="history"></button>
+        <button id="open-settings" class="wide secondary" data-i18n="changeSchedule"></button>
+        <button id="unpair" class="link wide" data-i18n="unpair" hidden></button>
+      </div>
+    </div>
+
+    <!-- History graph -->
+    <div id="view-history" hidden>
+      <button class="link back" data-go="home">‹ <span data-i18n="back"></span></button>
+      <section class="card">
+        <div class="history-head">
+          <h2 data-i18n="historyTitle"></h2>
+          <div class="seg" role="group" aria-label="Periode">
+            <button type="button" data-range="30"></button>
+            <button type="button" data-range="90"></button>
+          </div>
+        </div>
+        <div id="tiles" class="tiles"></div>
+        <div id="chart" class="chart"></div>
+        <div id="chart-key" class="chart-key"></div>
+        <details class="table-view">
+          <summary data-i18n="showList"></summary>
+          <table id="history-table"></table>
+        </details>
+      </section>
     </div>
 
     <!-- Schedule / settings (also the first-time setup) -->
     <div id="view-settings" hidden>
-      <button id="back" class="link back" hidden>‹ <span data-i18n="back"></span></button>
+      <button id="back" class="link back">‹ <span data-i18n="back"></span></button>
 
       <section class="card">
         <h2 id="settings-title"></h2>
         <p id="setup-intro" class="muted" data-i18n="setupIntro" hidden></p>
         <form id="settings">
           <div class="grid">
+            <label id="access-label" hidden><span data-i18n="accessCode"></span>
+              <input name="accessCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
             <label><span data-i18n="firstDay"></span> <input type="date" name="startDate" required></label>
             <label><span data-i18n="lastDay"></span> <input type="date" name="stopDate" required></label>
             <label><span data-i18n="breakDays"></span>
@@ -92,12 +159,25 @@
         <p class="muted small" data-i18n="showOvulationHelp"></p>
       </section>
 
+      <section id="partner-settings" class="card" hidden>
+        <h2 data-i18n="partnerTitle"></h2>
+        <p id="partner-status" class="muted"></p>
+        <div id="pair-code-box" class="pair-code-box" hidden>
+          <p id="pair-code" class="pair-code"></p>
+          <p id="pair-code-exp" class="muted small"></p>
+        </div>
+        <div class="row">
+          <button id="make-code" class="secondary" data-i18n="makeCode"></button>
+          <button id="remove-partners" class="link" data-i18n="removePartners" hidden></button>
+        </div>
+      </section>
+
       <section id="notify-settings" class="card" hidden>
         <h2 data-i18n="notifications"></h2>
         <p class="notify-status"></p>
         <div class="row">
           <button class="notify-btn" data-i18n="notifBtn"></button>
-          <button id="test-btn" class="secondary" data-i18n="testBtn" hidden></button>
+          <button class="test-btn secondary" data-i18n="testBtn" hidden></button>
         </div>
       </section>
     </div>
@@ -110,9 +190,11 @@
     <form method="dialog">
       <h2 id="confirm-title"></h2>
       <p id="confirm-body" class="muted"></p>
+      <label class="time-field"><span data-i18n="takenTimeLabel"></span>
+        <input type="time" id="taken-time" required></label>
       <div class="stack">
         <button value="yes" data-i18n="confirmYes"></button>
-        <button value="cancel" class="secondary" data-i18n="cancel"></button>
+        <button value="cancel" class="secondary" formnovalidate data-i18n="cancel"></button>
       </div>
     </form>
   </dialog>
@@ -131,9 +213,11 @@
       <button value="cancel" class="link wide" data-i18n="cancel"></button>
     </form>
   </dialog>
+
   <script src="config.js"></script>
   <script src="i18n.js"></script>
   <script src="wheel.js"></script>
+  <script src="history.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   REMINDER_OFFSETS,
+  buildHistory,
   dueNotifications,
   isPackStart,
   isPillDay,
@@ -113,6 +114,18 @@ test("new pack reminder an hour after the morning check", () => {
     { day: "2026-12-29", slot: -2, index: -1, kind: "newpack" },
   ]);
   assert.deepEqual(dueNotifications(user, at("2026-12-30", "10:00")), []);
+});
+
+test("history lists pill days with taken times and missed days", () => {
+  const h = buildHistory(user, "2026-12-19", "2026-12-23", { "2026-12-19": "20:41", "2026-12-23": "20:30" });
+  assert.deepEqual(h, [
+    { day: "2026-12-19", time: "20:41", missed: false },
+    { day: "2026-12-20", time: null, missed: true },
+    { day: "2026-12-21", time: null, missed: true },
+    // 22nd and 23rd are break days
+  ]);
+  const open = buildHistory(user, "2026-12-10", "2026-12-10", {});
+  assert.deepEqual(open, [{ day: "2026-12-10", time: null, missed: false }]); // today: not missed yet
 });
 
 test("localNow converts UTC to Copenhagen time, including summer time", () => {

@@ -1,11 +1,12 @@
 // Service worker: shows push notifications and keeps the app working offline.
-const CACHE = "pill-v4";
+const CACHE = "pill-v5";
 const ASSETS = [
   "./",
   "./index.html",
   "./app.js",
   "./i18n.js",
   "./wheel.js",
+  "./history.js",
   "./config.js",
   "./style.css",
   "./manifest.webmanifest",

@@ -11,10 +11,18 @@ const isIOS =
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
+// This phone is either the pill taker's ("pill") or a paired partner's ("partner").
 let userId = localStorage.getItem("pill.userId");
+let partnerId = localStorage.getItem("pill.partnerId");
+let role = localStorage.getItem("pill.role") || (userId ? "pill" : partnerId ? "partner" : null);
 let lang = localStorage.getItem("pill.lang") === "en" ? "en" : "da";
-let state = null; // from the server: settings, today, yesterday, ...
-let showingSettings = false;
+
+let state = null; // pill taker: settings, today, yesterday, ... from the server
+let pstate = null; // partner: { paired, hasSubscription, pill: <the pill taker's state> }
+let page = "home"; // "home" | "settings" | "history"
+let historyRange = 30;
+let historyData = null;
+let pairCode = null;
 let spinNext = true; // spin the wheel the next time it's drawn
 
 // ---------------------------------------------------------------- Text
@@ -30,6 +38,10 @@ function applyLanguage() {
   $$("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
   $$("[data-i18n-html]").forEach((el) => (el.innerHTML = t(el.dataset.i18nHtml)));
   $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  $$("[data-range]").forEach((b) => {
+    b.textContent = t(`range${b.dataset.range}`);
+    b.setAttribute("aria-pressed", String(Number(b.dataset.range) === historyRange));
+  });
 }
 
 // ---------------------------------------------------------------- Dates
@@ -37,6 +49,11 @@ function applyLanguage() {
 function todayLocal() {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function nowHHMM() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 function addDays(day, n) {
@@ -55,7 +72,6 @@ function fmtDay(day, opts = { weekday: "short", day: "numeric", month: "short" }
 }
 
 const fmtShort = (day) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`;
-const fmtTime = (iso) => new Date(iso).toLocaleTimeString(t("locale"), { hour: "2-digit", minute: "2-digit" });
 
 function relative(day) {
   const n = daysBetween(todayLocal(), day);
@@ -149,12 +165,20 @@ async function api(path, { method = "GET", body } = {}) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(t("errServer", { status: res.status }));
+    const messages = { access: t("errAccess"), pairCode: t("errPairCode") };
+    const err = new Error(messages[data.code] || t("errServer", { status: res.status }));
     err.status = res.status;
+    err.code = data.code;
     throw err;
   }
   return data;
 }
+
+/** API path for this phone. */
+const devicePath = () => (role === "partner" ? `/api/partners/${partnerId}` : `/api/users/${userId}`);
+
+/** The pill taker's state: this phone's own, or the paired one for a partner. */
+const pillState = () => (role === "partner" ? pstate?.pill : state);
 
 function b64urlToBytes(s) {
   s = s.replace(/-/g, "+").replace(/_/g, "/");
@@ -182,6 +206,16 @@ async function busy(button, fn) {
 
 // ---------------------------------------------------------------- Rendering
 
+function currentView() {
+  if (!role) return "welcome";
+  if (role === "partner") {
+    if (!pstate?.paired) return "pair";
+    return page === "history" ? "history" : "home";
+  }
+  if (!state) return "settings"; // first-time setup
+  return page;
+}
+
 function render() {
   applyLanguage();
   $("date-line").textContent = new Date().toLocaleDateString(t("locale"), {
@@ -191,37 +225,45 @@ function render() {
   });
   $("install-hint").hidden = !(isIOS && !isStandalone);
 
-  const home = Boolean(state) && !showingSettings;
-  $("view-home").hidden = !home;
-  $("view-settings").hidden = home;
+  const view = currentView();
+  for (const v of ["welcome", "pair", "home", "settings", "history"]) $(`view-${v}`).hidden = v !== view;
 
-  if (home) renderHome();
-  else renderSettings();
+  if (view === "home") renderHome();
+  if (view === "settings") renderSettings();
+  if (view === "history") renderHistory();
   renderNotify();
 }
 
 function renderHome() {
-  const s = state.settings;
-  const model = cycleModel(s, state.today.day);
+  const ps = pillState();
+  const s = ps.settings;
+  const partner = role === "partner";
+  const model = cycleModel(s, ps.today.day);
   window.CycleWheel.render($("wheel"), model, { spin: spinNext });
   spinNext = false;
+
+  $("partner-banner").hidden = !partner;
+  $("open-settings").hidden = partner;
+  $("unpair").hidden = !partner;
 
   $("day-of").textContent = model.started ? t("dayOf", { d: model.todayIdx + 1, n: model.length }) : "";
   $("legend").innerHTML = model.legend
     .map((l) => `<li><span class="dot ${l.type}"></span><span class="legend-label">${l.label}</span><span class="legend-value">${l.value}</span></li>`)
     .join("");
 
-  const today = state.today;
+  const today = ps.today;
+  const when = today.snoozedUntil ? t("snoozedUntil", { time: today.snoozedUntil }) : t("reminderAt", { time: s.reminderTime });
   let center;
-  if (today.takenAt) {
+  if (today.takenTime) {
     center = `
       <div class="done-mark" aria-hidden="true">✓</div>
-      <p class="center-main">${t("takenAt", { time: fmtTime(today.takenAt) })}</p>
-      <button class="link" data-undo="${today.day}">${t("undo")}</button>`;
+      <p class="center-main">${t("takenAt", { time: today.takenTime })}</p>
+      ${partner ? "" : `<button class="link" data-undo="${today.day}">${t("undo")}</button>`}`;
+  } else if (today.isPillDay && partner) {
+    center = `
+      <p class="center-main">${t("notTakenYet")}</p>
+      <p class="center-sub">${when}</p>`;
   } else if (today.isPillDay) {
-    const when = today.snoozedUntil
-      ? t("snoozedUntil", { time: today.snoozedUntil })
-      : t("reminderAt", { time: s.reminderTime });
     center = `
       <p class="center-sub">${when}</p>
       <button class="take-btn" data-take="${today.day}">${t("pillTaken")}</button>
@@ -237,31 +279,111 @@ function renderHome() {
   }
   $("wheel-center").innerHTML = center;
 
-  const y = state.yesterday;
-  $("yesterday").hidden = !(y.isPillDay && !y.takenAt && y.tracked);
-  $("yesterday-text").textContent = t("yesterdayMissing", { date: fmtDay(y.day) });
+  const y = ps.yesterday;
+  $("yesterday").hidden = !(y.isPillDay && !y.takenTime && y.tracked);
+  $("yesterday-text").textContent = t(partner ? "yesterdayMissingPartner" : "yesterdayMissing", { date: fmtDay(y.day) });
+  $("yesterday-btn").hidden = partner;
 }
 
 function renderSettings() {
-  $("settings-title").textContent = state ? t("settingsTitle") : t("setupTitle");
-  $("setup-intro").hidden = Boolean(state);
-  $("back").hidden = !state;
-  $("extra-settings").hidden = !state;
+  const setup = !state;
+  $("settings-title").textContent = setup ? t("setupTitle") : t("settingsTitle");
+  $("setup-intro").hidden = !setup;
+  $("access-label").hidden = !setup;
+  $("settings").elements.accessCode.required = setup;
+  $("extra-settings").hidden = setup;
+  $("partner-settings").hidden = setup;
   $("show-ovulation").checked = Boolean(state?.settings.showOvulation);
   $("spicy").checked = state ? state.settings.spicy !== false : true;
+
+  if (state) {
+    const n = state.partners || 0;
+    $("partner-status").textContent = n === 0 ? t("partnerNone") : n === 1 ? t("partnerOne") : t("partnerMany", { n });
+    $("remove-partners").hidden = n === 0;
+    $("pair-code-box").hidden = !pairCode;
+    if (pairCode) {
+      $("pair-code").textContent = pairCode.code;
+      const exp = new Date(pairCode.expiresAt);
+      const hhmm = `${String(exp.getHours()).padStart(2, "0")}:${String(exp.getMinutes()).padStart(2, "0")}`;
+      $("pair-code-exp").textContent = t("pairCodeExp", {
+        time: `${exp.toLocaleDateString(t("locale"), { weekday: "long" })} ${hhmm}`,
+      });
+    }
+  }
   updatePreview();
 }
 
+function renderHistory() {
+  const box = $("chart");
+  const data = historyData;
+  if (!data) {
+    box.innerHTML = "";
+    $("tiles").innerHTML = "";
+    $("chart-key").innerHTML = "";
+    $("history-table").innerHTML = "";
+    return;
+  }
+  const { summary, points, reminder } = window.HistoryChart.prepare(data);
+  const fmtM = window.HistoryChart.fmtMinutes;
+
+  const tiles = [
+    [t("tileTaken"), summary.total ? `${summary.taken}/${summary.total}` : "–"],
+    [t("tileMedian"), summary.median ?? "–"],
+    [t("tileOnTime"), summary.onTimePct === null ? "–" : `${summary.onTimePct}%`],
+  ];
+  $("tiles").innerHTML = tiles.map(([label]) => `<div class="tile"><span class="tile-label"></span><strong class="tile-value"></strong></div>`).join("");
+  $("tiles").querySelectorAll(".tile").forEach((el, i) => {
+    el.querySelector(".tile-label").textContent = tiles[i][0];
+    el.querySelector(".tile-value").textContent = tiles[i][1];
+  });
+
+  if (!points.length || (!summary.taken && !summary.total)) {
+    box.innerHTML = `<p class="muted">${t("noHistory")}</p>`;
+    $("chart-key").innerHTML = "";
+  } else {
+    window.HistoryChart.render(box, data, {
+      t,
+      fmtDate: (d) => fmtDay(d, { weekday: "long", day: "numeric", month: "long" }),
+      fmtTick: fmtShort,
+    });
+    $("chart-key").innerHTML = `
+      <span><i class="key-dot"></i>${t("keyTaken")}</span>
+      <span><i class="key-x">×</i>${t("keyMissed")}</span>
+      <span><i class="key-dash"></i>${t("keyReminder")} ${data.reminderTime}</span>`;
+  }
+
+  // Table view: the same data without the chart, newest first.
+  const rows = [...points].reverse().map((p) => {
+    const diff = p.m === null ? "" : p.m - reminder;
+    const diffText = diff === "" ? "" : diff === 0 ? "0" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} min`;
+    const time = p.m !== null ? fmtM(p.m) : p.missed ? t("keyMissed") : t("openToday");
+    return [fmtDay(p.day), time, diffText];
+  });
+  const table = $("history-table");
+  table.replaceChildren();
+  const head = table.createTHead().insertRow();
+  for (const h of [t("colDate"), t("colTime"), t("colDiff")]) {
+    const th = document.createElement("th");
+    th.textContent = h;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const r of rows) {
+    const tr = body.insertRow();
+    for (const c of r) tr.insertCell().textContent = c;
+  }
+}
+
 function notifyState() {
+  const onText = () => (role === "partner" ? t("notifOnPartner") : t("notifOn", { time: state.settings.reminderTime }));
+  const subscribed = role === "partner" ? pstate?.hasSubscription : state?.hasSubscription;
   if (!pushSupported) {
     return { text: isIOS && !isStandalone ? t("notifInstall") : t("notifUnsupported"), on: false, button: false };
   }
   if (Notification.permission === "denied") {
     return { text: isIOS ? t("notifBlockedIOS") : t("notifBlocked"), on: false, button: false };
   }
-  if (Notification.permission === "granted" && state?.hasSubscription) {
-    return { text: t("notifOn", { time: state.settings.reminderTime }), on: true, button: false };
-  }
+  if (Notification.permission === "granted" && subscribed) return { text: onText(), on: true, button: false };
   return { text: t("notifOff"), on: false, button: true };
 }
 
@@ -269,8 +391,10 @@ function renderNotify() {
   const n = notifyState();
   $$(".notify-status").forEach((el) => (el.textContent = n.text));
   $$(".notify-btn").forEach((el) => (el.hidden = !n.button));
-  $("test-btn").hidden = !n.on;
-  $("notify-home").hidden = !state || n.on;
+  $$(".test-btn").forEach((el) => (el.hidden = !n.on));
+  // On the home screen: always for a partner (it's their main setting), only
+  // while off for the pill taker (who has it under Skift skema too).
+  $("notify-home").hidden = currentView() !== "home" || (role === "pill" && n.on);
   $("notify-settings").hidden = !state;
 }
 
@@ -310,29 +434,45 @@ function updatePreview() {
 // ---------------------------------------------------------------- Actions
 
 async function refresh() {
-  if (!userId) return render();
   try {
-    state = await api(`/api/users/${userId}`);
-    fillForm(state.settings);
+    if (role === "pill" && userId) {
+      state = await api(`/api/users/${userId}`);
+      fillForm(state.settings);
+      // The language chosen on this phone also decides the notification language.
+      if (state.settings.lang !== lang) savePrefs({ lang }).catch(console.error);
+    } else if (role === "partner" && partnerId) {
+      pstate = await api(`/api/partners/${partnerId}`);
+      if (pstate.lang !== lang) api(`${devicePath()}/prefs`, { method: "PUT", body: { lang } }).catch(console.error);
+    }
     showError(null);
-    // The language chosen on this phone also decides the notification language.
-    if (state.settings.lang !== lang) savePrefs({ lang }).catch(console.error);
   } catch (err) {
-    if (err.status === 404) {
+    if (err.status === 404 && role === "pill") {
       state = null; // the server doesn't know this phone (e.g. database reset)
       $("settings-msg").textContent = t("needSave");
+    } else if (err.status === 404 && role === "partner") {
+      pstate = null; // unpaired from the other phone
     } else {
       showError(err);
     }
   }
+  if (page === "history") await loadHistory();
   render();
-  if (state) syncSubscription().catch(console.error);
+  if (state || pstate?.paired) syncSubscription().catch(console.error);
 }
 
 /** Save one or more settings without touching the schedule form. */
 async function savePrefs(patch) {
   if (!state) return;
   state = await api(`/api/users/${userId}`, { method: "PUT", body: { ...state.settings, ...patch } });
+}
+
+async function loadHistory() {
+  try {
+    historyData = await api(`${devicePath()}/history?days=${historyRange}`);
+  } catch (err) {
+    historyData = null;
+    showError(err);
+  }
 }
 
 // If notifications are allowed but the server lost the subscription (or the
@@ -342,11 +482,17 @@ async function syncSubscription() {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return;
-  if (state.hasSubscription && localStorage.getItem("pill.endpoint") === sub.endpoint) return;
-  await api(`/api/users/${userId}/subscription`, { method: "PUT", body: { subscription: sub.toJSON() } });
-  localStorage.setItem("pill.endpoint", sub.endpoint);
-  state.hasSubscription = true;
+  const subscribed = role === "partner" ? pstate?.hasSubscription : state?.hasSubscription;
+  if (subscribed && localStorage.getItem("pill.endpoint") === sub.endpoint) return;
+  await saveSubscription(sub);
   renderNotify();
+}
+
+async function saveSubscription(sub) {
+  await api(`${devicePath()}/subscription`, { method: "PUT", body: { subscription: sub.toJSON() } });
+  localStorage.setItem("pill.endpoint", sub.endpoint);
+  if (role === "partner") pstate.hasSubscription = true;
+  else state.hasSubscription = true;
 }
 
 async function enableNotifications() {
@@ -360,16 +506,14 @@ async function enableNotifications() {
     const { key } = await api("/api/vapid-public-key");
     sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(key) });
   }
-  await api(`/api/users/${userId}/subscription`, { method: "PUT", body: { subscription: sub.toJSON() } });
-  localStorage.setItem("pill.endpoint", sub.endpoint);
-  state.hasSubscription = true;
+  await saveSubscription(sub);
   renderNotify();
 }
 
-async function setTaken(day, taken) {
+async function setTaken(day, taken, time) {
   state = await api(
     taken ? `/api/users/${userId}/taken` : `/api/users/${userId}/taken?day=${day}`,
-    taken ? { method: "POST", body: { day } } : { method: "DELETE" },
+    taken ? { method: "POST", body: { day, time } } : { method: "DELETE" },
   );
   render();
   if (taken) clearDelivered();
@@ -384,11 +528,14 @@ function ask(dialog) {
   });
 }
 
+/** Ask "have you taken it?" with the time; resolves to "HH:MM" or null. */
 async function confirmTaken(day) {
   const yesterday = day !== state.today.day;
   $("confirm-title").textContent = t(yesterday ? "confirmYesterdayTitle" : "confirmTitle");
   $("confirm-body").textContent = t(yesterday ? "confirmYesterdayBody" : "confirmBody");
-  return (await ask($("confirm-dialog"))) === "yes";
+  $("taken-time").value = yesterday ? state.settings.reminderTime : nowHHMM();
+  const answer = await ask($("confirm-dialog"));
+  return answer === "yes" ? $("taken-time").value || nowHHMM() : null;
 }
 
 async function chooseSnooze() {
@@ -430,6 +577,7 @@ async function saveSettings(event) {
       lang,
       showOvulation: Boolean(state?.settings.showOvulation),
       spicy: state ? state.settings.spicy !== false : true,
+      accessCode: $("settings").elements.accessCode.value.trim(),
     };
     if (daysBetween(body.startDate, body.stopDate) < 0) throw new Error(t("previewInvalid"));
     const id = userId || crypto.randomUUID();
@@ -437,9 +585,10 @@ async function saveSettings(event) {
     if (!userId) {
       userId = id;
       localStorage.setItem("pill.userId", id);
+      localStorage.setItem("pill.role", "pill");
     }
     $("settings-msg").textContent = "";
-    showingSettings = false;
+    page = "home";
     spinNext = true;
     render();
     window.scrollTo({ top: 0 });
@@ -447,12 +596,62 @@ async function saveSettings(event) {
   });
 }
 
+async function pair(event) {
+  event.preventDefault();
+  const form = $("pair-form");
+  const button = form.querySelector("button[type=submit]");
+  await busy(button, async () => {
+    const id = partnerId || crypto.randomUUID();
+    pstate = await api(`/api/partners/${id}/pair`, {
+      method: "POST",
+      body: { code: form.elements.code.value.trim(), accessCode: form.elements.accessCode.value.trim(), lang },
+    });
+    partnerId = id;
+    localStorage.setItem("pill.partnerId", id);
+    localStorage.setItem("pill.role", "partner");
+    form.reset();
+    page = "home";
+    spinNext = true;
+    render();
+    window.scrollTo({ top: 0 });
+    syncSubscription().catch(console.error);
+  });
+}
+
+async function unpair() {
+  if (!window.confirm(t("unpairConfirm"))) return;
+  await api(`/api/partners/${partnerId}`, { method: "DELETE" });
+  for (const k of ["pill.partnerId", "pill.role", "pill.endpoint"]) localStorage.removeItem(k);
+  partnerId = null;
+  pstate = null;
+  role = null;
+  render();
+}
+
 function setLanguage(next) {
   if (next === lang) return;
   lang = next;
   localStorage.setItem("pill.lang", lang);
   render();
-  savePrefs({ lang }).then(render).catch(showError);
+  if (role === "pill" && state) savePrefs({ lang }).then(render).catch(showError);
+  if (role === "partner" && pstate?.paired) api(`${devicePath()}/prefs`, { method: "PUT", body: { lang } }).catch(showError);
+}
+
+async function go(where) {
+  if (where === "welcome") {
+    role = null; // nothing saved yet: back to choosing who uses this phone
+    return render();
+  }
+  page = where;
+  if (where === "home") spinNext = false;
+  render();
+  window.scrollTo({ top: 0 });
+  if (where === "history") {
+    historyData = null;
+    render();
+    await loadHistory();
+    render();
+  }
 }
 
 // ---------------------------------------------------------------- Start
@@ -474,8 +673,26 @@ function init() {
     updatePreview();
     $("settings-msg").textContent = "";
   });
+  $("pair-form").addEventListener("submit", pair);
 
   $$("[data-lang]").forEach((b) => b.addEventListener("click", () => setLanguage(b.dataset.lang)));
+  $$("[data-role]").forEach((b) =>
+    b.addEventListener("click", () => {
+      role = b.dataset.role;
+      page = "home";
+      showError(null);
+      render();
+      window.scrollTo({ top: 0 });
+    }),
+  );
+  $$("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
+  $$("[data-range]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      historyRange = Number(b.dataset.range);
+      await loadHistory();
+      render();
+    }),
+  );
 
   $("wheel-center").addEventListener("click", (e) => {
     const take = e.target.closest("[data-take]");
@@ -483,7 +700,8 @@ function init() {
     const snoozeBtn = e.target.closest("[data-snooze]");
     if (take) {
       busy(take, async () => {
-        if (await confirmTaken(take.dataset.take)) await setTaken(take.dataset.take, true);
+        const time = await confirmTaken(take.dataset.take);
+        if (time) await setTaken(take.dataset.take, true, time);
       });
     }
     if (undo) busy(undo, () => setTaken(undo.dataset.undo, false));
@@ -497,7 +715,8 @@ function init() {
   const yesterdayBtn = $("yesterday-btn");
   yesterdayBtn.addEventListener("click", () =>
     busy(yesterdayBtn, async () => {
-      if (await confirmTaken(state.yesterday.day)) await setTaken(state.yesterday.day, true);
+      const time = await confirmTaken(state.yesterday.day);
+      if (time) await setTaken(state.yesterday.day, true, time);
     }),
   );
   const spicyBox = $("spicy");
@@ -507,26 +726,42 @@ function init() {
       render();
     }),
   );
-  $$(".notify-btn").forEach((b) => b.addEventListener("click", (e) => busy(e.currentTarget, enableNotifications)));
-  $("test-btn").addEventListener("click", (e) =>
-    busy(e.currentTarget, async () => {
-      await api(`/api/users/${userId}/test`, { method: "POST" });
-      $$(".notify-status").forEach((el) => (el.textContent = t("testSent")));
-    }),
+  $$(".notify-btn").forEach((b) => b.addEventListener("click", () => busy(b, enableNotifications)));
+  $$(".test-btn").forEach((b) =>
+    b.addEventListener("click", () =>
+      busy(b, async () => {
+        await api(`${devicePath()}/test`, { method: "POST" });
+        $$(".notify-status").forEach((el) => (el.textContent = t("testSent")));
+      }),
+    ),
   );
 
   $("open-settings").addEventListener("click", () => {
-    showingSettings = true;
     if (state) fillForm(state.settings);
     $("settings-msg").textContent = "";
-    render();
-    window.scrollTo({ top: 0 });
+    go("settings");
   });
-  $("back").addEventListener("click", () => {
-    showingSettings = false;
-    render();
-    window.scrollTo({ top: 0 });
-  });
+  $("back").addEventListener("click", () => (state ? go("home") : go("welcome")));
+  const unpairBtn = $("unpair");
+  unpairBtn.addEventListener("click", () => busy(unpairBtn, unpair));
+
+  const makeCode = $("make-code");
+  makeCode.addEventListener("click", () =>
+    busy(makeCode, async () => {
+      pairCode = await api(`/api/users/${userId}/pair-code`, { method: "POST" });
+      render();
+    }),
+  );
+  const removeBtn = $("remove-partners");
+  removeBtn.addEventListener("click", () =>
+    busy(removeBtn, async () => {
+      if (!window.confirm(t("removePartnersConfirm"))) return;
+      state = await api(`/api/users/${userId}/partners`, { method: "DELETE" });
+      pairCode = null;
+      render();
+    }),
+  );
+
   const ovulationBox = $("show-ovulation");
   ovulationBox.addEventListener("change", () =>
     busy(ovulationBox, async () => {

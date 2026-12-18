@@ -84,17 +84,48 @@ const NEW_PACK = {
   en: { title: "New pack today", body: "You start a new pack today" },
 };
 
+// Sent to a paired partner's phone.
+const PARTNER_LAST = {
+  da: {
+    title: "😬 Pillen er ikke taget",
+    body: "Din kæreste har ikke markeret dagens pille som taget, og den sidste påmindelse er sendt. Måske et lille skub?",
+  },
+  en: {
+    title: "😬 The pill hasn't been taken",
+    body: "Your partner hasn't marked today's pill as taken, and the last reminder has been sent. Maybe a little nudge?",
+  },
+};
+
+const PARTNER_MISSED = {
+  da: {
+    title: "⚠️ Gårsdagens pille blev ikke taget",
+    body: "Din kæreste markerede aldrig gårsdagens pille som taget. Tjek lige op på det.",
+  },
+  en: {
+    title: "⚠️ Yesterday's pill wasn't taken",
+    body: "Your partner never marked yesterday's pill as taken. Worth checking in.",
+  },
+};
+
 export const TEST = {
   da: { title: "Pille tid!!!!", body: "Testbesked: notifikationerne virker 🎉" },
   en: { title: "Pill time!!!!", body: "Test message: notifications are working 🎉" },
 };
 
+export const PARTNER_TEST = {
+  da: { title: "Partner-test ✅", body: "Du får besked her, hvis en pille bliver glemt." },
+  en: { title: "Partner test ✅", body: "You'll be told here if a pill is forgotten." },
+};
+
 /**
  * The notification for a due reminder (from dueNotifications).
- * kind: "first" | "repeat" | "missed" | "newpack"; index: position in REMINDER_OFFSETS.
+ * kind: "first" | "repeat" | "missed" | "newpack" | "partnerLast" | "partnerMissed";
+ * index: position in REMINDER_OFFSETS.
  */
 export function messageFor(lang, kind, index, spicy = true) {
   const l = LANGS.includes(lang) ? lang : "da";
+  if (kind === "partnerLast") return PARTNER_LAST[l];
+  if (kind === "partnerMissed") return PARTNER_MISSED[l];
   if (kind === "newpack") return NEW_PACK[l];
   if (kind === "missed") return (spicy ? MISSED_SPICY : MISSED_MILD)[l];
   if (!spicy) return MILD[l];

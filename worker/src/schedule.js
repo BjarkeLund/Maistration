@@ -179,6 +179,21 @@ export function snoozeStart(user, nowMinutes, minutes) {
   return start <= LATEST_SNOOZE ? start : null;
 }
 
+/**
+ * Pill days from `from` to `today` with the time the pill was taken.
+ * takenTimes maps day -> "HH:MM". A past pill day without a time is
+ * "missed"; today without a time is still open (missed: false).
+ */
+export function buildHistory(user, from, today, takenTimes) {
+  const days = [];
+  for (let d = from; d <= today; d = addDays(d, 1)) {
+    if (!isPillDay(user, d)) continue;
+    const time = takenTimes[d] || null;
+    days.push({ day: d, time, missed: !time && d < today });
+  }
+  return days;
+}
+
 export function formatMinutes(m) {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
