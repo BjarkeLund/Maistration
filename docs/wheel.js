@@ -15,8 +15,8 @@ window.CycleWheel = (() => {
   const R_IN = 110;
   const R_TEXT = R_OUT + 19; // labels run just outside the ring
   const POINTER_HALF_WIDTH = 7; // degrees around the top kept free for the pointer
-  const COLORS = { pill: "#6f9fd8", break: "#d9c3a3", period: "#e05a6c", ovu: "#3e9f6d" };
-  const PAST = { pill: "#c3d6ee", break: "#ede3d4", period: "#f2b8c0", ovu: "#acd9c0" };
+  const COLORS = { pill: "#6f9fd8", break: "#f19cc0", period: "#e05a6c", ovu: "#3e9f6d" };
+  const PAST = { pill: "#c3d6ee", break: "#f9d5e5", period: "#f2b8c0", ovu: "#acd9c0" };
   const CHAR_WIDTH = 7.2; // rough width of one 13px label character
 
   let animation = 0;

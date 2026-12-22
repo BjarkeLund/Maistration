@@ -11,7 +11,7 @@
   --warn-line: #ecd3a4;
   --error: #a33a2c;
   --pill: #6f9fd8;
-  --break: #d9c3a3;
+  --break: #f19cc0;
   --period: #e05a6c;
   --ovu: #3e9f6d;
   color-scheme: light;
@@ -100,7 +100,7 @@ p { margin: 0 0 12px; }
   pointer-events: none;
 }
 .wheel-label.pill { fill: #3d6da6; }
-.wheel-label.break { fill: #806544; }
+.wheel-label.break { fill: #a23d6c; }
 .wheel-label.period { fill: #b5374a; }
 .wheel-label.ovu { fill: #27744d; }
 .wheel-pointer { fill: var(--ink); }
