@@ -132,17 +132,28 @@ async function saveSettings(env, id, body) {
   const existing = await getUser(env, id);
   if (!existing && !accessCodeOk(env, body?.accessCode)) return json({ error: "Wrong access code", code: "access" }, 403);
 
+  // Menstruation window: left out (older app) means keep what's saved, or 3 + 3.
+  const periodOffset = body?.periodOffset ?? existing?.period_offset ?? 3;
+  const periodDays = body?.periodDays ?? existing?.period_days ?? 3;
+  if (!Number.isInteger(periodOffset) || periodOffset < 0 || periodOffset > 60) {
+    return json({ error: "Menstruation start must be 0–60 days" }, 400);
+  }
+  if (!Number.isInteger(periodDays) || periodDays < 1 || periodDays > 14) {
+    return json({ error: "Menstruation must last 1–14 days" }, 400);
+  }
+
   const today = localNow(new Date(), timezone).day;
   await env.DB.prepare(
-    `INSERT INTO users (id, start_date, days_on, days_off, reminder_time, morning_time, timezone, created_day, updated_at, lang, show_ovulation, spicy)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+    `INSERT INTO users (id, start_date, days_on, days_off, reminder_time, morning_time, timezone, created_day, updated_at, lang, show_ovulation, spicy, period_offset, period_days)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
      ON CONFLICT(id) DO UPDATE SET
        start_date = excluded.start_date, days_on = excluded.days_on, days_off = excluded.days_off,
        reminder_time = excluded.reminder_time, morning_time = excluded.morning_time,
        timezone = excluded.timezone, updated_at = excluded.updated_at,
-       lang = excluded.lang, show_ovulation = excluded.show_ovulation, spicy = excluded.spicy`,
+       lang = excluded.lang, show_ovulation = excluded.show_ovulation, spicy = excluded.spicy,
+       period_offset = excluded.period_offset, period_days = excluded.period_days`,
   )
-    .bind(id, startDate, daysOn, breakDays, reminderTime, morningTime, timezone, today, new Date().toISOString(), lang, showOvulation, spicy)
+    .bind(id, startDate, daysOn, breakDays, reminderTime, morningTime, timezone, today, new Date().toISOString(), lang, showOvulation, spicy, periodOffset, periodDays)
     .run();
   return json(await status(env, await getUser(env, id)));
 }
@@ -260,6 +271,8 @@ async function status(env, user) {
       lang: user.lang,
       showOvulation: Boolean(user.show_ovulation),
       spicy: user.spicy !== 0,
+      periodOffset: user.period_offset ?? 3,
+      periodDays: user.period_days ?? 3,
     },
     hasSubscription: Boolean(user.subscription),
     partners: partners?.n || 0,

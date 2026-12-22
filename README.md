@@ -55,8 +55,10 @@ reminder, getting more frantic) are in [worker/src/messages.js](worker/src/messa
 after changing either (`npm run deploy` in `worker`).
 
 The app is in Danish by default, with an English switch at the top. The language chosen also decides
-the language of the notifications. The home screen shows a cycle wheel with pill days, the break
-(menstruation) and, if turned on in **Skift skema**, an estimated ovulation window.
+the language of the notifications. The home screen shows a cycle wheel with pill days, the pill-free
+days (**Pillefri**), a **Menstruation** window inside them (by default starting 3 days into the
+pill-free days and lasting 3 days, both set in **Skift skema**) and, if turned on there, an
+estimated ovulation window 14 days before menstruation.
 
 ### Database changes
 
@@ -71,6 +73,9 @@ npx wrangler d1 execute pill-reminder --remote --file=migrations/0003_spicy_snoo
 ```
 ```powershell
 npx wrangler d1 execute pill-reminder --remote --file=migrations/0004_partners_history.sql
+```
+```powershell
+npx wrangler d1 execute pill-reminder --remote --file=migrations/0005_period_window.sql
 ```
 
 ## One-time setup

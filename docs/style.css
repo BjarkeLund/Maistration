@@ -11,12 +11,14 @@
   --warn-line: #ecd3a4;
   --error: #a33a2c;
   --pill: #6f9fd8;
-  --break: #e05a6c;
+  --break: #d9c3a3;
+  --period: #e05a6c;
   --ovu: #3e9f6d;
   color-scheme: light;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html { -webkit-text-size-adjust: 100%; }
 
@@ -98,7 +100,8 @@ p { margin: 0 0 12px; }
   pointer-events: none;
 }
 .wheel-label.pill { fill: #3d6da6; }
-.wheel-label.break { fill: #b5374a; }
+.wheel-label.break { fill: #806544; }
+.wheel-label.period { fill: #b5374a; }
 .wheel-label.ovu { fill: #27744d; }
 .wheel-pointer { fill: var(--ink); }
 .today-seg { stroke: var(--ink); stroke-width: 2.5; }
@@ -151,6 +154,7 @@ p { margin: 0 0 12px; }
 .legend .dot { width: 11px; height: 11px; border-radius: 50%; grid-row: span 2; align-self: center; }
 .dot.pill { background: var(--pill); }
 .dot.break { background: var(--break); }
+.dot.period { background: var(--period); }
 .dot.ovu { background: var(--ovu); }
 .legend-label { font-size: 13px; color: var(--muted); }
 .legend-value { font-size: 16px; font-weight: 550; }
@@ -326,7 +330,6 @@ button.choice span { font-size: 14px; font-weight: 500; opacity: 0.85; }
   white-space: nowrap;
 }
 .chart-tip strong { color: var(--ink); font-size: 15px; }
-.chart-tip[hidden] { display: none; }
 
 .chart-key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
 .chart-key span { display: inline-flex; align-items: center; gap: 6px; }

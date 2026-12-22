@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at    TEXT NOT NULL,
   lang          TEXT NOT NULL DEFAULT 'da',     -- 'da' or 'en': app and notification language
   show_ovulation INTEGER NOT NULL DEFAULT 0,    -- 1 = show estimated ovulation on the wheel
-  spicy         INTEGER NOT NULL DEFAULT 1      -- 1 = frantic reminder texts, 0 = plain "Husk din pille;D"
+  spicy         INTEGER NOT NULL DEFAULT 1,     -- 1 = frantic reminder texts, 0 = plain "Husk din pille;D"
+  period_offset INTEGER NOT NULL DEFAULT 3,     -- menstruation starts this many days into the pill-free days
+  period_days   INTEGER NOT NULL DEFAULT 3      -- and lasts this many days
 );
 
 -- Snoozed reminders: on `day`, reminders restart from start_at instead of reminder_time.

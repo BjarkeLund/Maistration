@@ -94,13 +94,23 @@ function cycleModel(s, today) {
   const dayAt = (i) => addDays(cycleStart, i);
 
   const types = Array.from({ length }, (_, i) => (i < daysOn ? "pill" : "break"));
+  const wrap = (i) => ((i % length) + length) % length;
 
-  // Estimated ovulation: about 14 days before the next bleed (which starts
-  // with the break), shown as a 3-day window.
+  // Menstruation: a window inside the pill-free days, starting periodOffset
+  // days after the last pill. A window running past the pill-free days
+  // carries on into the next pack's first days.
+  const hasPeriod = s.breakDays > 0;
+  const periodOffset = s.periodOffset ?? 3;
+  const periodDays = s.periodDays ?? 3;
+  const periodIdx = daysOn + periodOffset;
+  if (hasPeriod) for (let k = 0; k < Math.min(periodDays, length); k++) types[wrap(periodIdx + k)] = "period";
+
+  // Estimated ovulation: about 14 days before menstruation starts, shown as
+  // a 3-day window.
   let ovuIdx = null;
-  if (s.showOvulation && s.breakDays > 0) {
-    ovuIdx = (((daysOn - 14) % length) + length) % length;
-    for (const k of [-1, 0, 1]) types[(ovuIdx + k + length) % length] = "ovu";
+  if (s.showOvulation && hasPeriod) {
+    ovuIdx = wrap(periodIdx - 14);
+    for (const k of [-1, 0, 1]) if (types[wrap(ovuIdx + k)] !== "period") types[wrap(ovuIdx + k)] = "ovu";
   }
 
   // Group days of the same kind into labelled stretches of the ring.
@@ -110,11 +120,14 @@ function cycleModel(s, today) {
     if (last && last.type === type) last.end = i;
     else runs.push({ type, start: i, end: i });
   });
-  const pillRuns = runs.filter((r) => r.type === "pill");
-  const longestPill = pillRuns.reduce((a, b) => (b.end - b.start > a.end - a.start ? b : a), pillRuns[0]);
+  const longest = (type) =>
+    runs.filter((r) => r.type === type).reduce((a, b) => (!a || b.end - b.start > a.end - a.start ? b : a), null);
+  const longestPill = longest("pill");
+  const longestBreak = longest("break"); // menstruation can split the pill-free days in two
   for (const r of runs) {
     const dates = `${fmtShort(dayAt(r.start))}–${fmtShort(dayAt(r.end))}`;
-    if (r.type === "break") Object.assign(r, { text: `${t("wheelPeriod")} ${dates}`, short: t("wheelPeriod") });
+    if (r === longestBreak) Object.assign(r, { text: t("wheelBreak") });
+    if (r.type === "period") Object.assign(r, { text: `${t("wheelPeriod")} ${dates}`, short: t("wheelPeriod") });
     if (r.type === "ovu") Object.assign(r, { text: `${t("wheelOvulation")} ${dates}`, short: t("wheelOvulation") });
     if (r === longestPill) {
       r.text = t("wheelPills");
@@ -126,17 +139,25 @@ function cycleModel(s, today) {
   // Legend below the wheel.
   const dm = { day: "numeric", month: "short" };
   const legend = [];
-  if (s.breakDays > 0) {
-    const inBreak = todayIdx >= daysOn;
-    const start = dayAt(daysOn);
-    const end = dayAt(length - 1);
+  // The current stretch [start, end] (cycle day numbers, may pass the cycle
+  // end), or the next one if today is before it.
+  const stretch = (type, labelNow, labelNext, start, days) => {
+    const idx = Math.max(todayIdx, 0);
+    const base = [-length, 0, length].find((b) => b + start + days - 1 >= idx);
+    const a = base + start;
+    const b = a + days - 1;
+    const now = started && idx >= a;
     legend.push({
-      type: "break",
-      label: inBreak ? t("periodNow") : t("nextPeriod"),
-      value: inBreak
-        ? t("nowEnds", { date: fmtDay(end, dm) })
-        : `${fmtDay(start, dm)} – ${fmtDay(end, dm)} · ${relative(start)}`,
+      type,
+      label: now ? labelNow : labelNext,
+      value: now
+        ? t("nowEnds", { date: fmtDay(dayAt(b), dm) })
+        : `${fmtDay(dayAt(a), dm)} – ${fmtDay(dayAt(b), dm)} · ${relative(dayAt(a))}`,
     });
+  };
+  if (hasPeriod) {
+    stretch("break", t("breakNow"), t("nextBreak"), daysOn, s.breakDays);
+    stretch("period", t("periodNow"), t("nextPeriod"), periodIdx, periodDays);
   }
   if (ovuIdx !== null) {
     const base = todayIdx > ovuIdx + 1 ? length : 0; // this cycle's, or the next one's
@@ -403,6 +424,8 @@ function fillForm(s) {
   f.startDate.value = s.startDate;
   f.stopDate.value = s.stopDate;
   f.breakDays.value = s.breakDays;
+  f.periodOffset.value = s.periodOffset ?? 3;
+  f.periodDays.value = s.periodDays ?? 3;
   f.reminderTime.value = s.reminderTime;
   f.morningTime.value = s.morningTime;
   updatePreview();
@@ -414,6 +437,8 @@ function readForm() {
     startDate: f.startDate.value,
     stopDate: f.stopDate.value,
     breakDays: Number(f.breakDays.value),
+    periodOffset: Number(f.periodOffset.value),
+    periodDays: Number(f.periodDays.value),
     reminderTime: f.reminderTime.value,
     morningTime: f.morningTime.value,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -426,9 +451,15 @@ function updatePreview() {
   if (!s.startDate || !s.stopDate) return (el.textContent = "");
   const n = daysBetween(s.startDate, s.stopDate) + 1;
   if (n < 1) return (el.textContent = t("previewInvalid"));
-  el.textContent = s.breakDays
-    ? t("preview", { n, b: s.breakDays, date: fmtDay(addDays(s.stopDate, s.breakDays + 1)) })
-    : t("previewNoBreak", { n });
+  // The menstruation settings only matter when there are pill-free days.
+  $$(".period-field").forEach((l) => (l.hidden = !s.breakDays));
+  if (!s.breakDays) return (el.textContent = t("previewNoBreak", { n }));
+  let text = t("preview", { n, b: s.breakDays, date: fmtDay(addDays(s.stopDate, s.breakDays + 1)) });
+  if (s.periodDays >= 1) {
+    const from = addDays(s.stopDate, s.periodOffset + 1);
+    text += " " + t("previewPeriod", { from: fmtDay(from), to: fmtDay(addDays(from, s.periodDays - 1)) });
+  }
+  el.textContent = text;
 }
 
 // ---------------------------------------------------------------- Actions
@@ -664,6 +695,8 @@ function init() {
     startDate: start,
     stopDate: addDays(start, 20),
     breakDays: 7,
+    periodOffset: 3,
+    periodDays: 3,
     reminderTime: "20:30",
     morningTime: "09:00",
   });
